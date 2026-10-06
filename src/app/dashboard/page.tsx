@@ -16,6 +16,7 @@ import {
 import { PomodoroButton } from "@/components/dashboard/pomodoro-button";
 import { TodayTasks } from "@/components/dashboard/today-tasks";
 import { dailyGoal, exam, plan, stats, syllabus, todayTasks, user } from "@/lib/mock-data";
+import { UpgradeButton } from "@/components/upgrade-modal";
 
 export const metadata: Metadata = { title: "Accueil — Syllabus Cruncher" };
 
@@ -65,9 +66,9 @@ export default function DashboardPage() {
             <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[10px] font-bold tracking-wider text-on-surface-variant">
               Plan {plan.name} ({plan.used}/{plan.max})
             </span>
-            <button className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[10px] font-bold tracking-wider text-on-secondary shadow-sm transition-transform active:scale-95">
+            <UpgradeButton className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[10px] font-bold tracking-wider text-on-secondary shadow-sm transition-transform active:scale-95">
               Passer Pro <Zap className="h-3 w-3" />
-            </button>
+            </UpgradeButton>
           </div>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
@@ -188,10 +189,10 @@ export default function DashboardPage() {
               {plan.proPrice} FCFA / mois).
             </p>
           </div>
-          <button className="flex items-center gap-1.5 rounded-lg bg-secondary px-4 py-2 text-xs font-semibold text-on-secondary shadow-sm transition-transform active:scale-95">
+          <UpgradeButton className="flex items-center gap-1.5 rounded-lg bg-secondary px-4 py-2 text-xs font-semibold text-on-secondary shadow-sm transition-transform active:scale-95">
             <LockOpen className="h-4 w-4" />
             Débloquer pour {plan.proPrice} FCFA
-          </button>
+          </UpgradeButton>
         </div>
       </section>
 

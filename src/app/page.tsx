@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PricingCard } from "@/components/pricing-card";
+import { plans } from "@/lib/plans";
 
 const steps = [
   {
@@ -28,41 +30,7 @@ const steps = [
   },
 ];
 
-const plans = [
-  {
-    name: "Gratuit",
-    price: "0",
-    tagline: "Pour tester la méthode",
-    features: ["1 syllabus actif", "Export texte simple", "Branding Syllabus Cruncher"],
-    cta: "Commencer gratuitement",
-    highlight: false,
-  },
-  {
-    name: "Pro",
-    price: "2 500",
-    tagline: "Pour un semestre chargé",
-    features: [
-      "5 syllabus actifs",
-      "Export calendrier (.ics) Google / Apple",
-      "Durée des sessions personnalisable",
-    ],
-    cta: "Choisir Pro",
-    highlight: true,
-  },
-  {
-    name: "Premium",
-    price: "5 000",
-    tagline: "Pour viser la mention",
-    features: [
-      "Syllabus illimités",
-      "Quiz d'auto-évaluation",
-      "Mode Focus (Pomodoro intégré)",
-      "Statistiques de progression",
-    ],
-    cta: "Choisir Premium",
-    highlight: false,
-  },
-];
+
 
 const demoTasks = [
   { title: "Fiche chapitre 1 : Les sources du droit", min: 25, when: "Aujourd'hui", done: true },
@@ -213,47 +181,22 @@ export default function Home() {
           <p className="mb-8 mt-2 text-on-surface-variant">
             Sans engagement. Tu paies en FCFA avec ton Mobile Money.
           </p>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-3">
             {plans.map((p) => (
-              <div
-                key={p.name}
-                className={`flex flex-col rounded-2xl bg-surface-container-lowest p-6 shadow-sm ${
-                  p.highlight
-                    ? "shadow-lg ring-2 ring-primary"
-                    : "ring-1 ring-outline-variant/40"
-                }`}
-              >
-                {p.highlight && (
-                  <span className="mb-2 w-fit rounded-full bg-secondary px-2.5 py-0.5 text-[10px] font-bold text-on-secondary">
-                    LE PLUS CHOISI
-                  </span>
-                )}
-                <h3 className="text-xl font-semibold">{p.name}</h3>
-                <p className="text-sm text-on-surface-variant">{p.tagline}</p>
-                <p className="my-4">
-                  <span className="font-heading text-4xl font-bold">{p.price}</span>
-                  <span className="text-sm text-on-surface-variant"> FCFA / mois</span>
-                </p>
-                <ul className="mb-6 flex flex-1 flex-col gap-2">
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-tertiary" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
+              <PricingCard key={p.id} plan={p}>
                 <Link
                   href="/signup"
                   className={cn(
                     buttonVariants({ variant: p.highlight ? "default" : "outline" }),
-                    "h-11 rounded-xl"
+                    "h-11 w-full rounded-xl"
                   )}
                 >
-                  {p.cta}
+                  {p.id === "free" ? "Commencer gratuitement" : `Choisir ${p.name}`}
                 </Link>
-              </div>
+              </PricingCard>
             ))}
           </div>
+
         </section>
       </main>
 

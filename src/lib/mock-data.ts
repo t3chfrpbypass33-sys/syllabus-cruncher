@@ -8,7 +8,7 @@ export type Task = {
 
 export const user = { firstName: "Kwame" };
 
-export const plan = { name: "Gratuit", used: 1, max: 1, proMax: 5, proPrice: "2 500" };
+export const plan = { id: "free" as const, name: "Gratuit", used: 1, max: 1, proMax: 5, proPrice: "2 500" };
 
 export const dailyGoal = { sessions: 3, minutes: 45, done: 1 };
 
