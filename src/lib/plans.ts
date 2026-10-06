@@ -52,3 +52,15 @@ export function getPlan(id: PlanId): Plan {
 export function formatFCFA(n: number): string {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
 }
+
+export type Billing = "monthly" | "annual";
+export const ANNUAL_DISCOUNT = 0.2;
+
+export function priceFor(plan: Plan, billing: Billing) {
+  if (billing === "monthly") {
+    return { perMonth: plan.price, total: plan.price, savings: 0 };
+  }
+  const full = plan.price * 12;
+  const total = Math.round(full * (1 - ANNUAL_DISCOUNT));
+  return { perMonth: Math.round(total / 12), total, savings: full - total };
+}
