@@ -19,6 +19,7 @@ import {
 import { UpgradeButton } from "@/components/upgrade-modal";
 import { cn } from "@/lib/utils";
 import { formatFCFA, getPlan, priceFor, type Billing, type PlanId } from "@/lib/plans";
+import { WAITLIST_URL } from "@/lib/config";
 
 const faq = [
   {
@@ -57,7 +58,6 @@ function Feature({
 export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
   const [billing, setBilling] = useState<Billing>("monthly");
   const pro = priceFor(getPlan("pro"), billing);
-  const premium = priceFor(getPlan("premium"), billing);
 
   const annualText = (p: typeof pro) =>
     `Facturé ${formatFCFA(p.total)} FCFA / an (Économisez ${formatFCFA(p.savings)} FCFA)`;
@@ -225,22 +225,22 @@ export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
               </p>
             </div>
             <span className="shrink-0 rounded-full bg-secondary-fixed px-2.5 py-1 text-[10px] font-bold tracking-wider text-on-secondary-fixed">
-              Tout inclus
+              Bientôt
             </span>
           </div>
           <p className="flex items-baseline gap-1">
             <span className="font-heading text-4xl font-bold leading-10">
-              {formatFCFA(premium.perMonth)}
+              {formatFCFA(getPlan("premium").price)}
             </span>
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-semibold">FCFA</span>
               <span className="text-[10px] font-bold tracking-wider text-on-surface-variant">
-                / mois
+                / mois · prix prévu
               </span>
             </span>
           </p>
           <p className="-mt-2 text-[10px] font-bold tracking-wider text-secondary">
-            {billing === "annual" ? annualText(premium) : "Pour les concours et les mentions"}
+            Fonctionnalités en préparation
           </p>
           <ul className="flex flex-col gap-2.5 pt-1">
             <Feature icon={Gem} iconClass="text-secondary-container" bold>
@@ -256,13 +256,14 @@ export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
               Statistiques de progression
             </Feature>
           </ul>
-          <UpgradeButton
-            planId="premium"
-            billing={billing}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-secondary text-sm font-semibold text-on-secondary shadow-lg shadow-secondary/25 transition-transform active:scale-[0.98]"
+          <a
+            href={WAITLIST_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-surface-container text-sm font-semibold text-on-surface transition-transform active:scale-[0.98]"
           >
-            Débloquer l&apos;Excellence 💎
-          </UpgradeButton>
+            Me prévenir de la sortie
+          </a>
         </div>
       </div>
 

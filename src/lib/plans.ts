@@ -8,6 +8,7 @@ export type Plan = {
   tagline: string;
   features: string[];
   highlight?: boolean;
+  comingSoon?: boolean;
 };
 
 export const plans: Plan[] = [
@@ -41,6 +42,7 @@ export const plans: Plan[] = [
       "Mode Focus (Pomodoro intégré)",
       "Statistiques de progression",
     ],
+    comingSoon: true,
   },
 ];
 

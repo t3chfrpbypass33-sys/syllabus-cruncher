@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PricingCard } from "@/components/pricing-card";
 import { plans } from "@/lib/plans";
+import { WAITLIST_URL } from "@/lib/config";
 
 const steps = [
   {
@@ -184,17 +185,28 @@ export default function Home() {
           <div className="grid gap-6 md:grid-cols-3">
             {plans.map((p) => (
               <PricingCard key={p.id} plan={p}>
-                <Link
-                  href="/signup"
-                  className={cn(
-                    buttonVariants({ variant: p.highlight ? "default" : "outline" }),
-                    "h-11 w-full rounded-xl"
-                  )}
-                >
-                  {p.id === "free" ? "Commencer gratuitement" : `Choisir ${p.name}`}
-                </Link>
-              </PricingCard>
-            ))}
+                {p.comingSoon ? (
+                  <a
+                    href={WAITLIST_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full rounded-xl")}
+                  >
+                    Me prévenir de la sortie
+                  </a>
+                ) : (
+                  <Link
+                    href="/signup"
+                    className={cn(
+                      buttonVariants({ variant: p.highlight ? "default" : "outline" }),
+                      "h-11 w-full rounded-xl"
+                    )}
+                  >
+                    {p.id === "free" ? "Commencer gratuitement" : `Choisir ${p.name}`}
+                  </Link>
+              )}
+            </PricingCard>
+          ))}
           </div>
 
         </section>

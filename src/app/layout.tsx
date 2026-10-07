@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   title: "Syllabus Cruncher — Ton syllabus devient un plan de révision",
   description:
     "Colle ton syllabus, obtiens en 30 secondes un calendrier de micro-tâches de 15 à 30 minutes. Paiement Airtel Money, Moov Money ou carte.",
+  robots: { index: false, follow: false }, // à retirer au lancement
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

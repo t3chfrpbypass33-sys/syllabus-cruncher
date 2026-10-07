@@ -34,12 +34,21 @@ export function PricingCard({
             Formule actuelle
           </span>
         )}
+        {plan.comingSoon && (
+          <span className="shrink-0 rounded-full bg-secondary-fixed px-2.5 py-1 text-[10px] font-bold tracking-wider text-on-secondary-fixed">
+            Bientôt
+          </span>
+        )}
       </div>
 
       <p className="my-4 flex items-baseline gap-1">
         <span className="font-heading text-4xl font-bold">{formatFCFA(plan.price)}</span>
         <span className="text-sm text-on-surface-variant">
-          {plan.price === 0 ? "FCFA · toujours gratuit" : "FCFA / mois"}
+          {plan.price === 0
+            ? "FCFA · toujours gratuit"
+            : plan.comingSoon
+              ? "FCFA / mois · prix prévu"
+              : "FCFA / mois"}
         </span>
       </p>
 
