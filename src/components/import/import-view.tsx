@@ -11,7 +11,8 @@ import {
   Zap,
 } from "lucide-react";
 import { UpgradeModal } from "@/components/upgrade-modal";
-import { crunchSyllabus } from "@/lib/crunch";
+import { useRouter } from "next/navigation";
+import { createSyllabus } from "@/app/dashboard/import/actions";
 import { formatFCFA, type PlanId } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +35,7 @@ const fieldClass =
 export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
   const isPro = currentPlanId !== "free";
 
+  const router = useRouter();
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [duration, setDuration] = useState(25);
@@ -84,21 +86,26 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
       return;
     }
 
-    setLoading(true);
+      setLoading(true);
     try {
-      await crunchSyllabus({
+      const result = await createSyllabus({
         title: title.trim(),
         rawContent: content,
         sessionMinutes: duration,
         examDate,
         sessionsPerWeek: perWeek,
       });
-    } catch (e) {
-      setMessage({
-        type: "info",
-        text: e instanceof Error ? e.message : "Une erreur est survenue. Réessaie.",
-      });
-    } finally {
+      if (!result.ok) {
+        setMessage({ type: "error", text: result.error });
+        if (result.code) setUpgradeOpen(true);
+        setLoading(false);
+        return;
+      }
+      const notice = result.warnings.length ? `&notice=${result.warnings.join(",")}` : "";
+      router.push(`/dashboard?created=${result.taskCount}${notice}`);
+      router.refresh();
+    } catch {
+      setMessage({ type: "error", text: "Connexion au serveur impossible. Vérifie ta connexion internet." });
       setLoading(false);
     }
   }

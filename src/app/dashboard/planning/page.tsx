@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { PlanningView } from "@/components/planning/planning-view";
-import { plan } from "@/lib/mock-data";
+import { getCurrentProfile } from "@/lib/supabase/profile";
 
 export const metadata: Metadata = { title: "Planning — Syllabus Cruncher" };
 
-export default function PlanningPage() {
-  return <PlanningView currentPlanId={plan.id} />;
+export default async function PlanningPage() {
+  const profile = await getCurrentProfile();
+  return <PlanningView currentPlanId={profile?.effectiveTier ?? "free"} />;
 }

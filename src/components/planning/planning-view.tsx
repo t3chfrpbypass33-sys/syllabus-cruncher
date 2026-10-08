@@ -232,7 +232,7 @@ function PlanningContent({ currentPlanId }: { currentPlanId: PlanId }) {
       </div>
 
       {/* Bandeau des jours */}
-      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 py-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
         {days.map(({ offset, date }) => {
           const isSel = offset === selected;
           return (
@@ -301,7 +301,7 @@ function PlanningContent({ currentPlanId }: { currentPlanId: PlanId }) {
       </div>
 
       {/* Filtre par cours */}
-      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 scrollbar-none [&::-webkit-scrollbar]:hidden">
         {["all", ...planningCourses].map((c) => (
           <button
             key={c}

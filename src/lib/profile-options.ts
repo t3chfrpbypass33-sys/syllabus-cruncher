@@ -1,0 +1,1 @@
+export const FILIERES = ["Droit", "Éco-Gestion", "Médecine", "Prépa", "Autre"] as const;
