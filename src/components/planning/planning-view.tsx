@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, TriangleAlert, Zap } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, TriangleAlert, Zap } from "lucide-react";
+import Link from "next/link";
 import { setTaskStatus } from "@/app/dashboard/actions";
 import { UpgradeModal } from "@/components/upgrade-modal";
 import { addDays, diffDays, formatMinutes } from "@/lib/dates";
@@ -17,6 +18,7 @@ export type PlanTask = {
   minutes: number;
   done: boolean;
   order: number;
+  kind: "read" | "summary" | "review" | null;
 };
 
 const WEEKDAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
@@ -462,16 +464,24 @@ function TaskRow({
           <span className="text-[11px] font-bold text-on-surface-variant">⏱️ {task.minutes} min</span>
           {info && <span className="text-[11px] font-bold text-secondary">{info}</span>}
         </div>
-        <span
-          className={cn(
-            "text-sm font-semibold",
-            done && "text-on-surface-variant line-through"
-          )}
-        >
+        <span className={cn("text-sm font-semibold", done && "text-on-surface-variant line-through")}>
           {label}
         </span>
         {course && <span className="mt-0.5 text-xs text-on-surface-variant">{course}</span>}
       </div>
+      {task.kind === "read" && (
+        <Link
+          href={`/dashboard/session/${task.id}`}
+          aria-label={done ? "Relire cette section" : "Ouvrir la session de lecture"}
+          className={cn(
+            "flex h-9 shrink-0 items-center gap-1.5 self-center rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
+            done ? "bg-surface-container-high text-primary" : "bg-primary text-on-primary"
+          )}
+        >
+          <BookOpen className="h-4 w-4" />
+          {done ? "Relire" : "Lire"}
+        </Link>
+      )}
     </div>
   );
 }

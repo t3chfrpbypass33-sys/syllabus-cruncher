@@ -34,6 +34,7 @@ type TaskRow = {
   duration_min: number;
   status: "todo" | "completed";
   order_index: number;
+  kind: "read" | "summary" | "review" | null;
 };
 
 const NOTICES = {
@@ -41,6 +42,7 @@ const NOTICES = {
     "Il y a plus de tâches que de jours d'étude : certains jours en contiennent plusieurs. Pour un planning plus léger, augmente le rythme hebdomadaire ou choisis une date d'examen plus lointaine.",
   chunks: "Aucun titre de chapitre détecté : ton texte a été découpé en sections de taille égale.",
   truncated: "Ton syllabus contient plus de 60 sections : seules les 60 premières ont été planifiées.",
+  thin: "Ton texte ressemble à un plan de cours : la plupart des sections ne contiennent qu'un titre. La lecture sera courte ; colle le contenu de ton cours pour en tirer davantage.",
 } as const;
 
 const examDateFormat = new Intl.DateTimeFormat("fr-FR", {
@@ -96,7 +98,7 @@ export default async function DashboardPage({
   if (ids.length) {
     const { data } = await supabase
       .from("tasks")
-      .select("id, syllabus_id, title, scheduled_date, duration_min, status, order_index")
+      .select("id, syllabus_id, title, scheduled_date, duration_min, status, order_index, kind")
       .in("syllabus_id", ids);
     tasks = (data ?? []) as TaskRow[];
   }
@@ -137,6 +139,7 @@ export default async function DashboardPage({
     label: t.scheduled_date < today ? "En retard" : "Aujourd'hui",
     late: t.scheduled_date < today,
     done: t.status === "completed",
+    kind: t.kind,
   }));
   const goalMinutes = todays.reduce((sum, t) => sum + t.duration_min, 0);
   const goalDone = todays.filter((t) => t.status === "completed").length;

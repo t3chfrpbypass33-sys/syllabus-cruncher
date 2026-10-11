@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Check } from "lucide-react";
 import { setTaskStatus } from "@/app/dashboard/actions";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ export type TodayTask = {
   label: string;
   late: boolean;
   done: boolean;
+  kind: "read" | "summary" | "review" | null;
 };
 
 export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
@@ -75,7 +77,7 @@ export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
               >
                 <Check className="h-4 w-4" strokeWidth={3} />
               </button>
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-1 flex-col">
                 <span
                   className={cn(
                     "text-sm font-semibold transition-opacity",
@@ -89,6 +91,18 @@ export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
                   <span className={t.late ? "text-secondary" : "text-on-surface-variant"}>{t.label}</span>
                 </div>
               </div>
+              {t.kind === "read" && (
+                <Link
+                  href={`/dashboard/session/${t.id}`}
+                  className={cn(
+                    "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
+                    isDone ? "bg-surface-container-high text-primary" : "bg-primary text-on-primary"
+                  )}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  {isDone ? "Relire" : "Lire"}
+                </Link>
+              )}
             </li>
           );
         })}

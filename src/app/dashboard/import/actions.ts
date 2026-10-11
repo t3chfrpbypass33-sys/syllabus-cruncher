@@ -82,14 +82,38 @@ export async function createSyllabus(input: Input): Promise<CreateSyllabusResult
     return { ok: false, error: "Création impossible. Réessaie." };
   }
 
-  const { error: taskError } = await supabase
-    .from("tasks")
-    .insert(result.tasks.map((t) => ({ ...t, syllabus_id: syllabus.id })));
-
-  if (taskError) {
+  const fail = async (): Promise<CreateSyllabusResult> => {
     await supabase.from("syllabi").delete().eq("id", syllabus.id); // on annule tout
     return { ok: false, error: "Création du planning impossible. Réessaie." };
-  }
+  };
+
+  // Sections (le texte de chaque partie du cours)
+  const { data: sectionRows, error: sectionError } = await supabase
+    .from("sections")
+    .insert(
+      result.sections.map((s) => ({
+        syllabus_id: syllabus.id,
+        position: s.position,
+        title: s.title,
+        content: s.content,
+      }))
+    )
+    .select("id, position");
+  if (sectionError || !sectionRows) return fail();
+
+  const idByPosition = new Map<number, string>(
+    sectionRows.map((r: { id: string; position: number }) => [r.position, r.id])
+  );
+
+  // Tâches, rattachées à leur section
+  const { error: taskError } = await supabase.from("tasks").insert(
+    result.tasks.map(({ section_index, ...t }) => ({
+      ...t,
+      syllabus_id: syllabus.id,
+      section_id: section_index === null ? null : (idByPosition.get(section_index) ?? null),
+    }))
+  );
+  if (taskError) return fail();
 
   revalidatePath("/dashboard", "layout");
   return { ok: true, syllabusId: syllabus.id, taskCount: result.tasks.length, warnings: result.warnings };

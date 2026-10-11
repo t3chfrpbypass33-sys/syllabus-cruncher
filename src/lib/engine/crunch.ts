@@ -1,12 +1,18 @@
 import { addDays, diffDays } from "@/lib/dates";
 
+export type TaskKind = "read" | "summary" | "review";
+export type PlannedSection = { position: number; title: string; content: string };
 export type PlannedTask = {
   title: string;
   scheduled_date: string;
   duration_min: number;
   order_index: number;
+  kind: TaskKind;
+  section_index: number | null;
+  part: number | null;
+  parts: number | null;
 };
-export type CrunchWarning = "capacity" | "chunks" | "truncated";
+export type CrunchWarning = "capacity" | "chunks" | "truncated" | "thin";
 export type CrunchInput = {
   rawContent: string;
   sessionMinutes: number;
@@ -14,12 +20,19 @@ export type CrunchInput = {
   sessionsPerWeek: number;
   today: string; // YYYY-MM-DD
 };
-export type CrunchResult = { tasks: PlannedTask[]; unitCount: number; warnings: CrunchWarning[] };
+export type CrunchResult = {
+  sections: PlannedSection[];
+  tasks: PlannedTask[];
+  unitCount: number;
+  warnings: CrunchWarning[];
+};
 
-type Unit = { title: string; size: number };
+type Unit = { title: string; content: string };
 
 const MAX_UNITS = 60;
 const CHUNK_SIZE = 1500;
+const LONG_SECTION = 4000;
+const THIN = 200;
 
 const NOISE =
   /^(bibliograph|références?|évaluation|evaluation|modalités|contact|horaires?|prérequis|pré-requis|objectifs?|présentation|plan du cours|informations?|annexes?)/i;
@@ -40,7 +53,10 @@ function isUpperHeading(line: string): boolean {
 }
 
 function findHeadings(lines: string[]): number[] {
-  const tests: ((l: string) => boolean)[] = [...HEADING_TIERS.map((re) => (l: string) => re.test(l)), isUpperHeading];
+  const tests: ((l: string) => boolean)[] = [
+    ...HEADING_TIERS.map((re) => (l: string) => re.test(l)),
+    isUpperHeading,
+  ];
   for (const test of tests) {
     const idx = lines.reduce<number[]>((acc, l, i) => {
       if (l && test(l) && !NOISE.test(l.replace(/^[\d.)\sIVX\-–:]+/, ""))) acc.push(i);
@@ -58,6 +74,7 @@ function cleanTitle(line: string): string {
 }
 
 const shortTitle = (t: string) => (t.length > 40 ? `${t.slice(0, 37)}…` : t);
+const tidy = (s: string) => s.replace(/\n{3,}/g, "\n\n").trim();
 
 function splitLong(p: string, max: number): string[] {
   const out: string[] = [];
@@ -79,7 +96,7 @@ function parseUnits(text: string): { units: Unit[]; mode: "headings" | "chunks";
   if (heads.length >= 2) {
     const all = heads.map((idx, i) => {
       const end = heads[i + 1] ?? lines.length;
-      return { title: cleanTitle(lines[idx]), size: lines.slice(idx + 1, end).join(" ").length };
+      return { title: cleanTitle(lines[idx]), content: tidy(lines.slice(idx + 1, end).join("\n")) };
     });
     return { units: all.slice(0, MAX_UNITS), mode: "headings", truncated: all.length > MAX_UNITS };
   }
@@ -90,23 +107,28 @@ function parseUnits(text: string): { units: Unit[]; mode: "headings" | "chunks";
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .flatMap((p) => splitLong(p, CHUNK_SIZE));
+
   const chunks: string[] = [];
-  let current = "";
+  let current: string[] = [];
+  let len = 0;
   for (const piece of pieces) {
-    current = current ? `${current} ${piece}` : piece;
-    if (current.length >= CHUNK_SIZE) {
-      chunks.push(current);
-      current = "";
+    current.push(piece);
+    len += piece.length;
+    if (len >= CHUNK_SIZE) {
+      chunks.push(current.join("\n\n"));
+      current = [];
+      len = 0;
     }
   }
-  if (current) {
-    if (chunks.length && current.length < 200) chunks[chunks.length - 1] += ` ${current}`;
-    else chunks.push(current);
+  if (current.length) {
+    if (chunks.length && len < 200) chunks[chunks.length - 1] += `\n\n${current.join("\n\n")}`;
+    else chunks.push(current.join("\n\n"));
   }
+
   const all = chunks.map((c, i) => {
-    const words = c.split(" ");
+    const words = c.split(/\s+/);
     const start = words.slice(0, 6).join(" ");
-    return { title: `Section ${i + 1} – ${start}${words.length > 6 ? "…" : ""}`, size: c.length };
+    return { title: `Section ${i + 1} – ${start}${words.length > 6 ? "…" : ""}`, content: c };
   });
   return { units: all.slice(0, MAX_UNITS), mode: "chunks", truncated: all.length > MAX_UNITS };
 }
@@ -119,20 +141,46 @@ export function crunch(input: CrunchInput): CrunchResult {
   const { units, mode, truncated } = parseUnits(rawContent);
   if (units.length === 0) throw new Error("Impossible de découper ce texte. Colle un extrait plus complet.");
 
+  const sections: PlannedSection[] = units.map((u, i) => ({
+    position: i,
+    title: u.title,
+    content: u.content,
+  }));
+
   // 1. Liste ordonnée des tâches
-  const list: { title: string; duration: number }[] = [];
-  for (const u of units) {
-    if (u.size > 4000) {
-      list.push({ title: `Lire (1/2) : ${u.title}`, duration: m }, { title: `Lire (2/2) : ${u.title}`, duration: m });
+  type Item = {
+    title: string;
+    duration: number;
+    kind: TaskKind;
+    section: number | null;
+    part: number | null;
+    parts: number | null;
+  };
+  const list: Item[] = [];
+
+  units.forEach((u, i) => {
+    if (u.content.length > LONG_SECTION) {
+      list.push(
+        { title: `Lire (1/2) : ${u.title}`, duration: m, kind: "read", section: i, part: 1, parts: 2 },
+        { title: `Lire (2/2) : ${u.title}`, duration: m, kind: "read", section: i, part: 2, parts: 2 }
+      );
     } else {
-      list.push({ title: `Lire : ${u.title}`, duration: m });
+      list.push({ title: `Lire : ${u.title}`, duration: m, kind: "read", section: i, part: null, parts: null });
     }
-    list.push({ title: `Fiche : ${u.title}`, duration: m });
-  }
+    list.push({ title: `Fiche : ${u.title}`, duration: m, kind: "summary", section: i, part: null, parts: null });
+  });
+
   const group = units.length <= 6 ? 1 : units.length <= 20 ? 2 : 3;
   for (let i = 0; i < units.length; i += group) {
     const names = units.slice(i, i + group).map((u) => shortTitle(u.title));
-    list.push({ title: `Révision active : ${names.join(" · ")}`, duration: Math.min(15, m) });
+    list.push({
+      title: `Révision active : ${names.join(" · ")}`,
+      duration: Math.min(15, m),
+      kind: "review",
+      section: null,
+      part: null,
+      parts: null,
+    });
   }
 
   // 2. Jours d'étude : exactement `s` par semaine, aujourd'hui inclus, examen exclu
@@ -147,6 +195,7 @@ export function crunch(input: CrunchInput): CrunchResult {
   const warnings: CrunchWarning[] = [];
   if (mode === "chunks") warnings.push("chunks");
   if (truncated) warnings.push("truncated");
+  if (units.filter((u) => u.content.length < THIN).length / units.length >= 0.6) warnings.push("thin");
 
   let dayOf: (k: number) => string;
   if (T <= S) {
@@ -162,7 +211,11 @@ export function crunch(input: CrunchInput): CrunchResult {
     scheduled_date: dayOf(k),
     duration_min: t.duration,
     order_index: k,
+    kind: t.kind,
+    section_index: t.section,
+    part: t.part,
+    parts: t.parts,
   }));
 
-  return { tasks, unitCount: units.length, warnings };
+  return { sections, tasks, unitCount: units.length, warnings };
 }

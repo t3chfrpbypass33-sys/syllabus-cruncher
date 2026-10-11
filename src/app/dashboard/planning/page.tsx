@@ -22,7 +22,7 @@ export default async function PlanningPage() {
     .eq("is_active", true)
     .order("created_at", { ascending: false });
 
-  const syllabi: PlanSyllabus[] = (syllabusData ?? []).map((s) => ({
+  const syllabi: PlanSyllabus[] = (syllabusData ?? []).map((s: { id: string; title: string; exam_date: string | null }) => ({
     id: s.id as string,
     title: s.title as string,
     examDate: (s.exam_date ?? null) as string | null,
@@ -50,13 +50,22 @@ export default async function PlanningPage() {
 
   const { data: taskData } = await supabase
     .from("tasks")
-    .select("id, syllabus_id, title, scheduled_date, duration_min, status, order_index")
+    .select("id, syllabus_id, title, scheduled_date, duration_min, status, order_index, kind")
     .in(
       "syllabus_id",
       syllabi.map((s) => s.id)
     );
 
-  const tasks: PlanTask[] = (taskData ?? []).map((t) => ({
+  const tasks: PlanTask[] = (taskData ?? []).map((t: {
+    id: string;
+    syllabus_id: string;
+    title: string;
+    scheduled_date: string;
+    duration_min: number;
+    status: string;
+    order_index: number;
+    kind: string | null;
+  }) => ({
     id: t.id as string,
     syllabusId: t.syllabus_id as string,
     title: t.title as string,
@@ -64,6 +73,7 @@ export default async function PlanningPage() {
     minutes: t.duration_min as number,
     done: t.status === "completed",
     order: t.order_index as number,
+    kind: (t.kind ?? null) as PlanTask["kind"],    
   }));
 
   return <PlanningView today={today} syllabi={syllabi} tasks={tasks} planId={profile.effectiveTier} />;
