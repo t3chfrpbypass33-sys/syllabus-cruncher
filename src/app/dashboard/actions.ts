@@ -32,3 +32,16 @@ export async function deleteSyllabus(id: string): Promise<{ error?: string }> {
   revalidatePath("/dashboard", "layout");
   return {};
 }
+
+export async function restoreSyllabus(id: string): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("syllabi").update({ is_active: true }).eq("id", id);
+  if (error) {
+    if (error.message.includes("SYLLABUS_QUOTA_REACHED")) {
+      return { error: "Limite atteinte : archive un autre cours ou passe au Plan Pro." };
+    }
+    return { error: "Réactivation impossible. Réessaie." };
+  }
+  revalidatePath("/dashboard", "layout");
+  return {};
+}

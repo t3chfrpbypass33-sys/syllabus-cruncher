@@ -50,22 +50,16 @@ export default function Home() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
               <Zap className="h-4 w-4" />
             </span>
-            <span className="font-heading text-lg font-semibold tracking-tight text-primary">
+            <span className="hidden font-heading text-lg font-semibold tracking-tight text-primary min-[380px]:inline">
               Syllabus Cruncher
             </span>
           </Link>
           <nav className="flex items-center gap-2">
-            <Link
-              href="/login"
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "hidden sm:inline-flex"
-              )}
-            >
+            <Link href="/login" className={buttonVariants({ variant: "ghost", size: "sm" })}>
               Connexion
             </Link>
             <Link href="/signup" className={buttonVariants({ size: "sm" })}>
-              Essayer gratuitement
+              Essayer<span className="hidden sm:inline">&nbsp;gratuitement</span>
             </Link>
           </nav>
         </div>

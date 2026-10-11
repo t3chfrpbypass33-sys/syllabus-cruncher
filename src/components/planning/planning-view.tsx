@@ -181,7 +181,7 @@ export function PlanningView({
   const windowHasToday = days.includes(today);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       {/* Mois + navigation */}
       <div className="flex items-center justify-between">
         <span className="font-heading text-lg font-semibold">{monthTitle}</span>

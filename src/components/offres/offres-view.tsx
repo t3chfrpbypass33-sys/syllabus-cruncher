@@ -63,7 +63,7 @@ export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
     `Facturé ${formatFCFA(p.total)} FCFA / an (Économisez ${formatFCFA(p.savings)} FCFA)`;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       {/* Bandeau + bascule */}
       <div className="flex flex-col items-center gap-2 pt-2 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold text-on-primary-fixed shadow-sm">

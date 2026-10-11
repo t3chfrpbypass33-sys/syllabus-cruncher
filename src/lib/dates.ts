@@ -32,3 +32,31 @@ export function formatMinutes(min: number): string {
   if (!h) return `${min} min`;
   return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
+
+const WEEKDAY_INITIALS = ["D", "L", "M", "M", "J", "V", "S"];
+
+/** "2026-10-12" -> "L" */
+export function weekdayInitial(iso: string): string {
+  return WEEKDAY_INITIALS[new Date(`${iso}T00:00:00Z`).getUTCDay()];
+}
+
+const shortFormat = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const longFormat = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export const formatShortDate = (iso: string) => shortFormat.format(new Date(`${iso}T00:00:00Z`));
+
+export function formatLongDate(iso: string): string {
+  const s = longFormat.format(new Date(`${iso}T00:00:00Z`));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

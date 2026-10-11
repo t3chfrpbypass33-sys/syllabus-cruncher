@@ -33,7 +33,7 @@ export default async function SettingsPage() {
     : null;
 
   return (
-    <>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <ProfileCard
         id={profile.id}
         email={profile.email}
@@ -52,6 +52,6 @@ export default async function SettingsPage() {
       <SupportLinks />
       <AccountActions />
       <p className="pb-2 text-center text-xs text-on-surface-variant">Syllabus Cruncher · version bêta</p>
-    </>
+    </div>
   );
 }

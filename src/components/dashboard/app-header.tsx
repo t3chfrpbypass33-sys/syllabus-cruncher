@@ -3,33 +3,45 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2, LogOut, Settings, Zap } from "lucide-react";
+import { Crown, Loader2, LogOut, Plus, Settings, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-
+import type { PlanId } from "@/lib/plans";
+import { cn } from "@/lib/utils";
+import { ADD_HREF, NAV_ITEMS, isActive } from "./nav";
 
 const titles: Record<string, string> = {
   "/dashboard": "Accueil",
-  "/dashboard/import": "Importer",
+  "/dashboard/cours": "Mes cours",
   "/dashboard/planning": "Planning",
+  "/dashboard/progres": "Progrès",
+  "/dashboard/import": "Ajouter un cours",
   "/dashboard/offres": "Offres",
   "/dashboard/settings": "Paramètres",
 };
-
 
 export function AppHeader({
   initial,
   name,
   email,
+  subtitle,
+  plan,
 }: {
   initial: string;
   name: string;
   email: string;
+  subtitle: string;
+  plan: PlanId;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const title = titles[pathname] ?? "";
+
+  const chip =
+    plan === "free"
+      ? { label: "Passer Pro", dot: "bg-secondary-container", text: "text-secondary" }
+      : { label: plan === "pro" ? "Plan Pro" : "Plan Premium", dot: "bg-tertiary", text: "text-tertiary" };
 
   async function signOut() {
     setLeaving(true);
@@ -39,9 +51,9 @@ export function AppHeader({
   }
 
   return (
-    <header className="fixed top-0 z-50 w-full bg-surface/85 shadow-[0_1px_8px_rgba(0,0,0,0.03)] backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-md items-center justify-between px-3">
-        <div className="flex min-w-0 items-center gap-2">
+    <header className="fixed top-0 z-50 w-full bg-surface/85 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-3 md:px-6">
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary">
             <Zap className="h-4 w-4" />
           </span>
@@ -49,55 +61,112 @@ export function AppHeader({
             <span className="truncate font-heading text-lg font-semibold leading-none tracking-tight text-primary">
               Syllabus Cruncher
             </span>
-            <span className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+            <span className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-wider text-on-surface-variant lg:hidden">
               {title}
             </span>
           </div>
-        </div>
+        </Link>
 
-        <div className="relative">
-          <button
-            onClick={() => setMenuOpen((o) => !o)}
-            aria-label="Menu du compte"
-            aria-expanded={menuOpen}
-            className="flex h-11 w-11 items-center justify-center rounded-full transition-transform active:scale-95"
+        {/* Navigation ordinateur */}
+        <nav
+          aria-label="Navigation principale"
+          className="hidden items-center gap-1 rounded-xl bg-surface-container-low p-1 lg:flex"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = isActive(pathname, item);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors",
+                  active
+                    ? "bg-primary-container text-on-primary"
+                    : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href={ADD_HREF}
+            className="hidden h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-on-primary shadow-sm transition-opacity hover:opacity-95 lg:flex"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary">
-              {initial}
-            </span>
-          </button>
+            <Plus className="h-4 w-4" />
+            Ajouter un cours
+          </Link>
 
-          {menuOpen && (
-            <>
-              <button
-                aria-label="Fermer le menu"
-                onClick={() => setMenuOpen(false)}
-                className="fixed inset-0 z-40 cursor-default"
-              />
-              <div className="absolute right-0 top-12 z-50 w-56 rounded-xl bg-surface-container-lowest p-2 shadow-xl ring-1 ring-outline-variant/40">
-                <div className="border-b border-outline-variant/40 px-3 pb-2 pt-1">
-                  <p className="truncate text-sm font-semibold">{name}</p>
-                  <p className="truncate text-xs text-on-surface-variant">{email}</p>
-                </div>
-                <Link
-                  href="/dashboard/settings"
-                  onClick={() => setMenuOpen(false)}
-                  className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-on-surface hover:bg-surface-container"
-                >
-                  <Settings className="h-4 w-4" />
-                  Paramètres
-                </Link>
+          <Link
+            href="/dashboard/offres"
+            className="hidden items-center gap-1.5 rounded-full bg-secondary-container/15 px-2.5 py-1 transition-colors hover:bg-secondary-container/25 sm:flex"
+          >
+            <span className={cn("h-2 w-2 animate-pulse rounded-full", chip.dot)} />
+            <span className={cn("text-[10px] font-bold uppercase tracking-wider", chip.text)}>{chip.label}</span>
+          </Link>
+
+          <div className="relative">
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label="Menu du compte"
+              aria-expanded={menuOpen}
+              className="flex items-center gap-2 rounded-full p-1 transition-colors hover:bg-surface-container active:scale-95 lg:pr-3"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary ring-2 ring-primary-container/20">
+                {initial}
+              </span>
+              <span className="hidden flex-col text-left leading-tight lg:flex">
+                <span className="max-w-32 truncate text-xs font-semibold">{name}</span>
+                {subtitle && (
+                  <span className="max-w-32 truncate text-[11px] text-on-surface-variant">{subtitle}</span>
+                )}
+              </span>
+            </button>
+
+            {menuOpen && (
+              <>
                 <button
-                  onClick={signOut}
-                  disabled={leaving}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-on-surface hover:bg-surface-container disabled:opacity-60"
-                >
-                  {leaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
-                  Se déconnecter
-                </button>
-              </div>
-            </>
-          )}
+                  aria-label="Fermer le menu"
+                  onClick={() => setMenuOpen(false)}
+                  className="fixed inset-0 z-40 cursor-default"
+                />
+                <div className="absolute right-0 top-12 z-50 w-60 rounded-2xl bg-surface-container-lowest p-2 shadow-xl ring-1 ring-outline-variant/40">
+                  <div className="border-b border-outline-variant/40 px-3 pb-2 pt-1">
+                    <p className="truncate text-sm font-semibold">{name}</p>
+                    <p className="truncate text-xs text-on-surface-variant">{email}</p>
+                  </div>
+                  <Link
+                    href="/dashboard/settings"
+                    onClick={() => setMenuOpen(false)}
+                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-surface-container"
+                  >
+                    <Settings className="h-4 w-4" />
+                    Paramètres
+                  </Link>
+                  <Link
+                    href="/dashboard/offres"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-surface-container"
+                  >
+                    <Crown className="h-4 w-4 text-secondary" />
+                    Offres &amp; Premium
+                  </Link>
+                  <button
+                    onClick={signOut}
+                    disabled={leaving}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-surface-container disabled:opacity-60"
+                  >
+                    {leaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+                    Se déconnecter
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </header>
