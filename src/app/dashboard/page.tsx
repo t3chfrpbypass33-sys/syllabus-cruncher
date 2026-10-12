@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CircleCheck,
   Clock,
+  Crown,
   Flame,
   Hourglass,
   Info,
@@ -72,7 +73,7 @@ function ProgressBar({
   );
 }
 
-function AddCourseCard() {
+function AddCourseCard({ showTeasers = true }: { showTeasers?: boolean }) {
   return (
     <div className="rounded-3xl bg-linear-to-br from-primary-fixed/70 to-secondary-fixed/40 p-5 ring-1 ring-outline-variant/30 md:p-6">
       <div className="flex items-start gap-4">
@@ -92,12 +93,16 @@ function AddCourseCard() {
               <Plus className="h-4 w-4" />
               Coller du texte
             </Link>
-            <span className="rounded-full bg-surface-container-lowest/80 px-3 py-1.5 text-xs font-semibold text-on-surface-variant">
-              PDF · bientôt
-            </span>
-            <span className="rounded-full bg-surface-container-lowest/80 px-3 py-1.5 text-xs font-semibold text-on-surface-variant">
-              Photo · bientôt
-            </span>
+            {showTeasers && (
+              <>
+                <span className="rounded-full bg-surface-container-lowest/80 px-3 py-1.5 text-xs font-semibold text-on-surface-variant">
+                  PDF · bientôt
+                </span>
+                <span className="rounded-full bg-surface-container-lowest/80 px-3 py-1.5 text-xs font-semibold text-on-surface-variant">
+                  Photo · bientôt
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -241,8 +246,14 @@ export default async function DashboardPage({
                 Salut {profile.firstName} <span aria-hidden>👋</span>
               </h1>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-on-surface-variant">
-                <span className="h-1.5 w-1.5 rounded-full bg-outline" />
-                Plan {plan.name} ({used}/{limit ?? "∞"} actif{used > 1 ? "s" : ""})
+                {tier === "premium" ? (
+                  <Crown className="h-3.5 w-3.5 text-secondary" />
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-outline" />
+                )}
+                {tier === "premium"
+                  ? "Premium"
+                  : `Plan ${plan.name} (${used}/${limit ?? "∞"} actif${used > 1 ? "s" : ""})`}
               </span>
             </div>
             <p className="text-sm text-on-surface-variant md:text-base">{subtitle}</p>
@@ -307,7 +318,7 @@ export default async function DashboardPage({
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12 md:gap-6">
         {/* Colonne principale */}
         <div className="flex min-w-0 flex-col gap-4 md:col-span-8 md:gap-6">
-          {cards.length === 0 && <AddCourseCard />}
+          {cards.length === 0 && <AddCourseCard showTeasers={tier === "free"} />}
 
           {todayTasks.length > 0 && <TodayTasks tasks={todayTasks} />}
 
@@ -448,7 +459,7 @@ export default async function DashboardPage({
               Tu as atteint tes {limit} syllabus actifs. Archive-en un pour en ajouter un nouveau.
             </p>
           ) : (
-            cards.length > 0 && <AddCourseCard />
+            cards.length > 0 && <AddCourseCard showTeasers={tier === "free"} />
           )}
         </div>
 

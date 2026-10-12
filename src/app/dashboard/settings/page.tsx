@@ -31,6 +31,9 @@ export default async function SettingsPage() {
   const dateLabel = profile.subscriptionEndDate
     ? dateFormat.format(new Date(profile.subscriptionEndDate))
     : null;
+  const daysLeft = profile.subscriptionEndDate
+    ? Math.ceil((new Date(profile.subscriptionEndDate).getTime() - Date.now()) / 86_400_000)
+    : null;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -40,6 +43,7 @@ export default async function SettingsPage() {
         fullName={profile.fullName}
         filiere={profile.filiere}
         school={profile.school}
+        level={profile.level}
       />
       <SubscriptionCard
         tier={profile.effectiveTier}
@@ -47,6 +51,7 @@ export default async function SettingsPage() {
         dateLabel={dateLabel}
         used={count ?? 0}
         limit={limit}
+        daysLeft={daysLeft}
       />
       <PasswordCard />
       <SupportLinks />

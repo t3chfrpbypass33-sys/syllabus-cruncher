@@ -37,7 +37,7 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   };
 
-  if (!isLoggedIn && path.startsWith("/dashboard")) return goTo("/login");
+    if (!isLoggedIn && (path.startsWith("/dashboard") || path.startsWith("/bienvenue"))) return goTo("/login");
   if (isLoggedIn && (path === "/login" || path === "/signup")) return goTo("/dashboard");
 
   return response;

@@ -213,7 +213,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
                   <span>
                     {min} min{recommended ? " (Recommandé)" : ""}
                   </span>
-                  {pro && (
+                  {pro && !isPro && (
                     <span className="rounded bg-secondary-container px-1 py-0.5 text-[9px] font-bold text-on-secondary">
                       PRO
                     </span>

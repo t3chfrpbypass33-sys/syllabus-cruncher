@@ -8,6 +8,7 @@ import { getCurrentProfile } from "@/lib/supabase/profile";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
+  if (!profile.onboarded) redirect("/bienvenue");
 
   return (
     <div className="min-h-screen bg-surface text-on-surface">
@@ -15,7 +16,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         initial={profile.name[0].toUpperCase()}
         name={profile.name}
         email={profile.email}
-        subtitle={[profile.filiere, profile.school].filter(Boolean).join(" · ")}
+        subtitle={[profile.level, profile.filiere ?? profile.school].filter(Boolean).join(" · ")}
         plan={profile.effectiveTier}
       />
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-28 pt-20 md:gap-6 md:px-6 md:pt-24 lg:pb-12">

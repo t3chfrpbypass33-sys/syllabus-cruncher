@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Award,
   BadgeCheck,
@@ -14,6 +15,7 @@ import {
   Lock,
   Star,
   Zap,
+  Crown,
   type LucideIcon,
 } from "lucide-react";
 import { UpgradeButton } from "@/components/upgrade-modal";
@@ -61,6 +63,26 @@ export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
 
   const annualText = (p: typeof pro) =>
     `Facturé ${formatFCFA(p.total)} FCFA / an (Économisez ${formatFCFA(p.savings)} FCFA)`;
+
+  if (currentPlanId === "premium") {
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-3 rounded-3xl bg-surface-container-lowest p-8 text-center shadow-sm ring-1 ring-outline-variant/30">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary-fixed text-secondary">
+          <Crown className="h-7 w-7" />
+        </span>
+        <h1 className="font-heading text-2xl font-bold tracking-tight">Tu es Premium</h1>
+        <p className="max-w-sm text-sm text-on-surface-variant">
+          Ton abonnement est actif : syllabus illimités et accès à toutes les fonctions Premium disponibles.
+        </p>
+        <Link
+          href="/dashboard/settings"
+          className="mt-1 flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-md"
+        >
+          Gérer mon abonnement
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">

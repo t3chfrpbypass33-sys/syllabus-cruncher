@@ -38,10 +38,15 @@ export function AppHeader({
   const [leaving, setLeaving] = useState(false);
   const title = titles[pathname] ?? "";
 
-  const chip =
-    plan === "free"
-      ? { label: "Passer Pro", dot: "bg-secondary-container", text: "text-secondary" }
-      : { label: plan === "pro" ? "Plan Pro" : "Plan Premium", dot: "bg-tertiary", text: "text-tertiary" };
+  const subscribed = plan !== "free";
+  const chip = subscribed
+    ? {
+        label: plan === "premium" ? "Premium" : "Pro",
+        dot: "bg-tertiary",
+        text: "text-tertiary",
+        href: "/dashboard/settings",
+      }
+    : { label: "Passer Pro", dot: "bg-secondary-container", text: "text-secondary", href: "/dashboard/offres" };
 
   async function signOut() {
     setLeaving(true);
@@ -102,10 +107,19 @@ export function AppHeader({
           </Link>
 
           <Link
-            href="/dashboard/offres"
-            className="hidden items-center gap-1.5 rounded-full bg-secondary-container/15 px-2.5 py-1 transition-colors hover:bg-secondary-container/25 sm:flex"
+            href={chip.href}
+            className={cn(
+              "hidden items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors sm:flex",
+              subscribed
+                ? "bg-tertiary-fixed/40 hover:bg-tertiary-fixed/70"
+                : "bg-secondary-container/15 hover:bg-secondary-container/25"
+            )}
           >
-            <span className={cn("h-2 w-2 animate-pulse rounded-full", chip.dot)} />
+            {plan === "premium" ? (
+              <Crown className="h-3.5 w-3.5 text-tertiary" />
+            ) : (
+              <span className={cn("h-2 w-2 rounded-full", chip.dot, !subscribed && "animate-pulse")} />
+            )}
             <span className={cn("text-[10px] font-bold uppercase tracking-wider", chip.text)}>{chip.label}</span>
           </Link>
 
@@ -147,14 +161,16 @@ export function AppHeader({
                     <Settings className="h-4 w-4" />
                     Paramètres
                   </Link>
-                  <Link
-                    href="/dashboard/offres"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-surface-container"
-                  >
-                    <Crown className="h-4 w-4 text-secondary" />
-                    Offres &amp; Premium
-                  </Link>
+                  {!subscribed && (
+                    <Link
+                      href="/dashboard/offres"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-surface-container"
+                    >
+                      <Crown className="h-4 w-4 text-secondary" />
+                      Offres &amp; Premium
+                    </Link>
+                  )}
                   <button
                     onClick={signOut}
                     disabled={leaving}

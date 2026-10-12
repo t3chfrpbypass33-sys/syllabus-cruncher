@@ -10,7 +10,7 @@ export const getCurrentProfile = cache(async () => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, email, tier, subscription_end_date, filiere, school")
+    .select("full_name, email, tier, subscription_end_date, filiere, school, level, onboarded_at")
     .eq("id", claims.sub)
     .maybeSingle();
 
@@ -30,6 +30,8 @@ export const getCurrentProfile = cache(async () => {
     fullName: (profile?.full_name ?? "") as string,
     filiere: (profile?.filiere ?? null) as string | null,
     school: (profile?.school ?? null) as string | null,
+    level: (profile?.level ?? null) as string | null,
+    onboarded: Boolean(profile?.onboarded_at),
     tier,
     effectiveTier: (paidActive ? tier : "free") as PlanId,
     subscriptionEndDate: endDate,

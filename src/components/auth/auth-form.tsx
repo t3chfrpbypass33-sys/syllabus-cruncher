@@ -6,17 +6,14 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   AtSign,
-  Building2,
   Eye,
   EyeOff,
   GraduationCap,
   Loader2,
   Lock,
-  User,
   type LucideIcon,
 } from "lucide-react";
 import { whatsappLink } from "@/lib/config";
-import { FILIERES } from "@/lib/profile-options";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -93,12 +90,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const isSignup = mode === "signup";
 
-  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [filiere, setFiliere] = useState<string | null>(null);
-  const [school, setSchool] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,20 +117,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const supabase = createClient();
 
       if (isSignup) {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            data: { full_name: fullName.trim(), filiere: filiere ?? "", school: school.trim() },
-          },
-        });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
         if (error) {
           setError(errorMessages[error.code ?? ""] ?? "Inscription impossible. Réessaie.");
           setLoading(false);
           return;
         }
         if (data.session) {
-          router.push("/dashboard");
+          router.push("/bienvenue");
           router.refresh();
         } else {
           setInfo("Compte créé ! Vérifie ta boîte mail pour confirmer ton adresse, puis connecte-toi.");
@@ -165,29 +153,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <GraduationCap className="h-6 w-6" />
         </span>
         <h1 className="font-heading text-2xl font-bold tracking-tight">
-          {isSignup ? "Crée ton compte étudiant" : "Bon retour parmi nous"}
+          {isSignup ? "Crée ton compte" : "Bon retour parmi nous"}
         </h1>
         <p className="mt-1 max-w-xs text-sm text-on-surface-variant">
           {isSignup
-            ? "Transforme tes pavés de 50 pages en sessions digestes dès aujourd'hui."
+            ? "30 secondes, sans carte bancaire. On fait connaissance juste après."
             : "Retrouve tes syllabus décortiqués et reprends ta révision."}
         </p>
       </div>
-
-      {isSignup && (
-        <Field id="full_name" label="Prénom et nom" icon={User}>
-          <input
-            id="full_name"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            autoComplete="name"
-            required
-            maxLength={80}
-            placeholder="Ex : Kwame Mba"
-            className={inputClass}
-          />
-        </Field>
-      )}
 
       <Field id="email" label="Adresse e-mail" icon={AtSign}>
         <input
@@ -201,49 +174,6 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           className={inputClass}
         />
       </Field>
-
-      {isSignup && (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold">
-              Filière <span className="font-normal text-on-surface-variant">(facultatif)</span>
-            </span>
-            <div role="radiogroup" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
-              {FILIERES.map((f) => {
-                const selected = filiere === f;
-                return (
-                  <button
-                    key={f}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setFiliere(selected ? null : f)}
-                    className={cn(
-                      "shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all active:scale-95",
-                      selected
-                        ? "bg-primary text-on-primary shadow-sm"
-                        : "bg-surface-container text-on-surface-variant"
-                    )}
-                  >
-                    {f}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Field id="school" label="Université / école (facultatif)" icon={Building2}>
-            <input
-              id="school"
-              value={school}
-              onChange={(e) => setSchool(e.target.value)}
-              maxLength={80}
-              placeholder="Ex : Université Omar Bongo"
-              className={inputClass}
-            />
-          </Field>
-        </>
-      )}
 
       <div className="flex flex-col gap-1.5">
         <Field
@@ -325,9 +255,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         disabled={loading}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-on-primary shadow-md transition-transform active:scale-[0.98] disabled:opacity-70"
       >
-        {loading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : null}
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         {isSignup ? "Créer mon compte gratuit" : "Me connecter"}
         {!loading && <ArrowRight className="h-4 w-4" />}
       </button>

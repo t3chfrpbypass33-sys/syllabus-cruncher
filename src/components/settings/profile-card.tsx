@@ -3,12 +3,36 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil } from "lucide-react";
-import { FILIERES } from "@/lib/profile-options";
+import { FILIERES, LEVELS } from "@/lib/profile-options";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
   "h-11 w-full rounded-xl bg-surface-container-low px-3 text-sm outline-none focus:ring-2 focus:ring-primary/40";
+
+function Chip({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={cn(
+        "rounded-xl px-3 py-1.5 text-sm font-semibold",
+        selected ? "bg-primary text-on-primary" : "bg-surface-container text-on-surface-variant"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function ProfileCard({
   id,
@@ -16,23 +40,26 @@ export function ProfileCard({
   fullName,
   filiere,
   school,
+  level,
 }: {
   id: string;
   email: string;
   fullName: string;
   filiere: string | null;
   school: string | null;
+  level: string | null;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(fullName);
   const [fil, setFil] = useState<string | null>(filiere);
+  const [lvl, setLvl] = useState<string | null>(level);
   const [sch, setSch] = useState(school ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const displayName = fullName || email.split("@")[0];
-  const subtitle = [filiere, school].filter(Boolean).join(" • ");
+  const subtitle = [level, filiere, school].filter(Boolean).join(" • ");
 
   async function save() {
     if (!name.trim()) {
@@ -43,7 +70,7 @@ export function ProfileCard({
     setError(null);
     const { error } = await createClient()
       .from("profiles")
-      .update({ full_name: name.trim(), filiere: fil, school: sch.trim() || null })
+      .update({ full_name: name.trim(), filiere: fil, school: sch.trim() || null, level: lvl })
       .eq("id", id);
     setSaving(false);
     if (error) {
@@ -55,7 +82,7 @@ export function ProfileCard({
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-surface-container-lowest p-4 shadow-sm">
+    <section className="flex flex-col gap-3 rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-5">
       <div className="flex items-center gap-3">
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-container font-heading text-xl font-bold text-on-primary">
           {displayName[0]?.toUpperCase()}
@@ -81,21 +108,22 @@ export function ProfileCard({
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={fieldClass} />
           </label>
           <div className="flex flex-col gap-1">
+            <span className="text-sm font-semibold">Niveau</span>
+            <div className="flex flex-wrap gap-2">
+              {LEVELS.map((l) => (
+                <Chip key={l.value} selected={lvl === l.value} onClick={() => setLvl(lvl === l.value ? null : l.value)}>
+                  {l.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
             <span className="text-sm font-semibold">Filière</span>
             <div className="flex flex-wrap gap-2">
               {FILIERES.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFil(fil === f ? null : f)}
-                  aria-pressed={fil === f}
-                  className={cn(
-                    "rounded-xl px-3 py-1.5 text-sm font-semibold",
-                    fil === f ? "bg-primary text-on-primary" : "bg-surface-container text-on-surface-variant"
-                  )}
-                >
+                <Chip key={f} selected={fil === f} onClick={() => setFil(fil === f ? null : f)}>
                   {f}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
@@ -103,7 +131,11 @@ export function ProfileCard({
             Université / école
             <input value={sch} onChange={(e) => setSch(e.target.value)} maxLength={80} className={fieldClass} />
           </label>
-          {error && <p role="alert" className="rounded-xl bg-error-container px-3 py-2 text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="rounded-xl bg-error-container px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               onClick={() => {
@@ -111,6 +143,7 @@ export function ProfileCard({
                 setError(null);
                 setName(fullName);
                 setFil(filiere);
+                setLvl(level);
                 setSch(school ?? "");
               }}
               disabled={saving}
