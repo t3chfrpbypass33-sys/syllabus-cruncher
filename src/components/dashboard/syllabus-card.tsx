@@ -47,7 +47,9 @@ export function SyllabusCard({
             <BookOpen className="h-5 w-5" />
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="truncate font-heading text-lg font-semibold">{title}</span>
+            <Link href={`/dashboard/cours/${id}`} className="truncate font-heading text-lg font-semibold hover:text-primary">
+              {title}
+            </Link>
             <span className="text-xs text-on-surface-variant">{total} tâches planifiées</span>
           </div>
         </div>
@@ -107,13 +109,17 @@ export function SyllabusCard({
         </p>
       )}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-4">
+        <Link href={`/dashboard/cours/${id}`} className="text-xs font-bold
+      text-primary">
+          Voir le cours
+        </Link>
         <button
           onClick={() => {
             setManaging((m) => !m);
             setConfirmDelete(false);
           }}
-          className="text-xs font-bold text-primary"
+          className="text-xs font-bold text-on-surface-variant"
         >
           {managing ? "Fermer" : "Gérer ce cours"}
         </button>
