@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { Camera, ChevronRight, ClipboardPaste, FileText, X, type LucideIcon } from "lucide-react";
 
@@ -18,45 +18,18 @@ const OPTIONS: Option[] = [
   { icon: Camera, title: "Photo", caption: "Prendre ou ajouter une image", tone: "bg-tertiary-fixed text-tertiary" },
 ];
 
-const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 export function AddCourseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!open) return;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const panel = panelRef.current;
-
-    // L'action principale reçoit le focus à l'ouverture
-    panel?.querySelector<HTMLElement>("a[href]")?.focus();
-
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !panel) return;
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      if (e.key === "Escape") onClose();
     };
-
     document.addEventListener("keydown", onKey);
-    const previousOverflow = document.body.style.overflow;
+    const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus();
+      document.body.style.overflow = previous;
     };
   }, [open, onClose]);
 
@@ -71,14 +44,10 @@ export function AddCourseSheet({ open, onClose }: { open: boolean; onClose: () =
     >
       <button
         aria-label="Fermer"
-        tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 cursor-default bg-on-surface/40 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in"
       />
-      <div
-        ref={panelRef}
-        className="relative w-full max-w-md rounded-t-3xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300 md:rounded-3xl"
-      >
+      <div className="relative w-full max-w-md rounded-t-3xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-300 md:rounded-3xl">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-outline-variant md:hidden" />
         <div className="flex items-start justify-between gap-3">
           <div>

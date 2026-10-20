@@ -42,15 +42,17 @@ export function SyllabusCard({
   return (
     <div className="flex flex-col gap-3 rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-5">
       <div className="flex items-start justify-between gap-2">
-        <Link href={`/dashboard/cours/${id}`} className="group flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary">
             <BookOpen className="h-5 w-5" />
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="truncate font-heading text-lg font-semibold group-hover:text-primary">{title}</span>
+            <Link href={`/dashboard/cours/${id}`} className="truncate font-heading text-lg font-semibold hover:text-primary">
+              {title}
+            </Link>
             <span className="text-xs text-on-surface-variant">{total} tâches planifiées</span>
           </div>
-        </Link>
+        </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="rounded-full bg-tertiary-fixed px-2.5 py-0.5 text-[11px] font-bold text-on-tertiary-fixed">
             Actif
@@ -82,7 +84,9 @@ export function SyllabusCard({
               <Play className="h-4 w-4" fill="currentColor" />
             </span>
             <div className="flex min-w-0 flex-col">
-              <span className="text-xs font-semibold text-on-surface-variant">Prochaine étape</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
+                Prochaine étape
+              </span>
               <span className="truncate text-sm font-semibold">{next.title}</span>
             </div>
           </div>
@@ -105,23 +109,23 @@ export function SyllabusCard({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/cours/${id}`} className="text-xs font-bold text-primary">
-            Voir les sections
-          </Link>
-          <button
-            onClick={() => {
-              setManaging((m) => !m);
-              setConfirmDelete(false);
-            }}
-            aria-expanded={managing}
-            className="text-xs font-bold text-on-surface-variant hover:text-on-surface"
-          >
-            {managing ? "Fermer" : "Gérer"}
-          </button>
-        </div>
-        {examDateLabel && <span className="text-xs font-semibold text-on-surface-variant">Examen : {examDateLabel}</span>}
+      <div className="flex items-center gap-4">
+        <Link href={`/dashboard/cours/${id}`} className="text-xs font-bold
+      text-primary">
+          Voir le cours
+        </Link>
+        <button
+          onClick={() => {
+            setManaging((m) => !m);
+            setConfirmDelete(false);
+          }}
+          className="text-xs font-bold text-on-surface-variant"
+        >
+          {managing ? "Fermer" : "Gérer ce cours"}
+        </button>
+        {examDateLabel && (
+          <span className="text-xs font-semibold text-on-surface-variant">Examen : {examDateLabel}</span>
+        )}
       </div>
 
       {managing && (

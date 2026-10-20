@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plus, Upload } from "lucide-react";
+import { ArchivedCard } from "@/components/dashboard/archived-card";
 import { SyllabusCard } from "@/components/dashboard/syllabus-card";
 import { courseStats, nextHref, type TaskLite } from "@/lib/course-stats";
 import { formatShortDate, todayInLibreville } from "@/lib/dates";
@@ -21,7 +22,6 @@ export default async function CoursPage() {
     .from("syllabi")
     .select("id, title, exam_date, is_active")
     .order("created_at", { ascending: false });
-
   const all = (data ?? []) as { id: string; title: string; exam_date: string | null; is_active: boolean }[];
 
   let tasks: TaskLite[] = [];
@@ -93,20 +93,7 @@ export default async function CoursPage() {
           <h2 className="font-heading text-xl font-semibold tracking-tight">Archivés</h2>
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-6">
             {archived.map((c) => (
-              <div
-                key={c.id}
-                className="flex flex-col gap-3 rounded-3xl bg-surface-container-low p-4 ring-1 ring-outline-variant/30"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-heading text-lg font-semibold">{c.title}</p>
-                  <p className="text-xs text-on-surface-variant">
-                    {c.done} / {c.total} tâches terminées
-                  </p>
-                </div>
-                <span className="shrink-0 self-start rounded-full bg-surface-container-highest px-2.5 py-0.5 text-[11px] font-bold text-on-surface-variant">
-                  Archivé
-                </span>
-              </div>
+              <ArchivedCard key={c.id} id={c.id} title={c.title} total={c.total} done={c.done} />
             ))}
           </div>
         </section>
