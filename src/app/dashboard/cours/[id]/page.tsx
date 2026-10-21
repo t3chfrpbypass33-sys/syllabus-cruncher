@@ -7,6 +7,8 @@ import { countWords } from "@/lib/reading";
 import { getCurrentProfile } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { FicheModalButton } from "@/components/course/fiche-modal";
+
 
 export const metadata: Metadata = { title: "Détail du cours — Syllabus Cruncher" };
 
@@ -30,7 +32,7 @@ function excerpt(content: string): string {
   return flat.length > 170 ? `${flat.slice(0, 167)}…` : flat;
 }
 
-function TaskLine({ task, today }: { task: TaskRow; today: string }) {
+function TaskLine({ task, today, sectionTitle }: { task: TaskRow; today: string; sectionTitle?: string }) {
   const done = task.status === "completed";
   const late = !done && task.scheduled_date < today;
   const kind = task.kind ? KIND_LABEL[task.kind] : "Tâche";
@@ -75,6 +77,14 @@ function TaskLine({ task, today }: { task: TaskRow; today: string }) {
           {done ? "Relire" : "Lire"}
         </Link>
       )}
+
+      {task.kind === "summary" && task.section_id && (
+        <FicheModalButton
+          sectionId={task.section_id}
+          sectionTitle={sectionTitle ?? ""}
+        />
+      )}
+
     </li>
   );
 }
@@ -208,10 +218,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                   </span>
                 </div>
                 {text && <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{text}</p>}
+                
                 {own.length > 0 && (
                   <ul className="mt-3 flex flex-col gap-2">
                     {own.map((t) => (
-                      <TaskLine key={t.id} task={t} today={today} />
+                      <TaskLine key={t.id} task={t} today={today} sectionTitle={s.title} />
                     ))}
                   </ul>
                 )}
