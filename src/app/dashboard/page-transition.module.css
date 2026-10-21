@@ -1,0 +1,27 @@
+/* Fondu court à chaque changement de page. Opacité seule : les écrans plein écran restent bien positionnés. */
+@keyframes pageIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .page {
+    gap: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page {
+    animation: pageIn 180ms ease-out;
+  }
+}

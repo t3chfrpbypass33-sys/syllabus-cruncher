@@ -1,7 +1,9 @@
 import { addDays, diffDays } from "@/lib/dates";
+import type { Block } from "@/lib/extract/types";
+import { blocksToText } from "@/lib/extract/serialize";
 
 export type TaskKind = "read" | "summary" | "review";
-export type PlannedSection = { position: number; title: string; content: string };
+export type PlannedSection = { position: number; title: string; content: string; blocks?: Block[] };
 export type PlannedTask = {
   title: string;
   scheduled_date: string;
@@ -19,6 +21,7 @@ export type CrunchInput = {
   examDate: string; // YYYY-MM-DD
   sessionsPerWeek: number;
   today: string; // YYYY-MM-DD
+  blocks?: Block[]; // <--- Support des blocs extraits de PDF/DOCX
 };
 export type CrunchResult = {
   sections: PlannedSection[];
@@ -27,7 +30,7 @@ export type CrunchResult = {
   warnings: CrunchWarning[];
 };
 
-type Unit = { title: string; content: string };
+type Unit = { title: string; content: string; blocks?: Block[] };
 
 const MAX_UNITS = 60;
 const CHUNK_SIZE = 1500;
@@ -37,7 +40,6 @@ const THIN = 200;
 const NOISE =
   /^(bibliograph|références?|évaluation|evaluation|modalités|contact|horaires?|prérequis|pré-requis|objectifs?|présentation|plan du cours|informations?|annexes?)/i;
 
-// Du plus fiable au moins fiable : on utilise le premier niveau qui trouve au moins 2 titres.
 const HEADING_TIERS: RegExp[] = [
   /^(chapitre|chap\.?|partie|section|module|séance|séquence|leçon|unité|thème|semaine|cours)\s*(n°\s*)?\d+/i,
   /^[IVX]{1,5}\s*[.)\-–:]\s*\S/,
@@ -69,7 +71,7 @@ function findHeadings(lines: string[]): number[] {
 
 function cleanTitle(line: string): string {
   let t = line.replace(/\s+/g, " ").trim().replace(/[:.\-–]+$/, "").trim();
-  t = t.replace(/\s*:\s*/, " – "); // premier « : » seulement
+  t = t.replace(/\s*:\s*/, " – ");
   return t.length > 90 ? `${t.slice(0, 87)}…` : t;
 }
 
@@ -96,12 +98,11 @@ function parseUnits(text: string): { units: Unit[]; mode: "headings" | "chunks";
   if (heads.length >= 2) {
     const all = heads.map((idx, i) => {
       const end = heads[i + 1] ?? lines.length;
-      return { title: cleanTitle(lines[idx]), content: tidy(lines.slice(idx + 1, end).join("\n")) };
+      return { title: cleanTitle(lines[idx] ?? ""), content: tidy(lines.slice(idx + 1, end).join("\n")) };
     });
     return { units: all.slice(0, MAX_UNITS), mode: "headings", truncated: all.length > MAX_UNITS };
   }
 
-  // Pas de titres : découpe en sections de taille égale
   const pieces = text
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, " ").trim())
@@ -133,21 +134,41 @@ function parseUnits(text: string): { units: Unit[]; mode: "headings" | "chunks";
   return { units: all.slice(0, MAX_UNITS), mode: "chunks", truncated: all.length > MAX_UNITS };
 }
 
+/** Découpage sémantique d'après les titres de niveaux 1, 2 ou 3 extraits */
+export function parseBlockUnits(
+  blocks: Block[],
+): { units: Unit[]; mode: "headings"; truncated: boolean } | null {
+  const isChapter = (b: Block, level: number) =>
+    b.type === "heading" && b.level === level && !NOISE.test(b.text.replace(/^[\d.)\sIVX\-–:]+/, ""));
+  for (const level of [1, 2, 3]) {
+    const idx = blocks.flatMap((b, i) => (isChapter(b, level) ? [i] : []));
+    if (idx.length < 2) continue;
+    const all: Unit[] = idx.map((start, k) => {
+      const body = blocks.slice(start + 1, idx[k + 1] ?? blocks.length);
+      const head = blocks[start] as Extract<Block, { type: "heading" }>;
+      return { title: cleanTitle(head.text), content: tidy(blocksToText(body)), blocks: body };
+    }).filter((u) => u.blocks?.length);
+    if (all.length < 2) continue;
+    return { units: all.slice(0, MAX_UNITS), mode: "headings", truncated: all.length > MAX_UNITS };
+  }
+  return null;
+}
+
 export function crunch(input: CrunchInput): CrunchResult {
   const { rawContent, sessionMinutes: m, examDate, sessionsPerWeek: s, today } = input;
   const daysLeft = diffDays(today, examDate);
   if (daysLeft < 1) throw new Error("La date d'examen doit être au moins demain.");
 
-  const { units, mode, truncated } = parseUnits(rawContent);
+  const { units, mode, truncated } = (input.blocks && parseBlockUnits(input.blocks)) || parseUnits(rawContent);
   if (units.length === 0) throw new Error("Impossible de découper ce texte. Colle un extrait plus complet.");
 
   const sections: PlannedSection[] = units.map((u, i) => ({
     position: i,
     title: u.title,
     content: u.content,
+    ...(u.blocks ? { blocks: u.blocks } : {}),
   }));
 
-  // 1. Liste ordonnée des tâches
   type Item = {
     title: string;
     duration: number;
@@ -183,13 +204,11 @@ export function crunch(input: CrunchInput): CrunchResult {
     });
   }
 
-  // 2. Jours d'étude : exactement `s` par semaine, aujourd'hui inclus, examen exclu
   const studyDays: string[] = [];
   for (let i = 0; i < daysLeft; i++) {
     if (Math.floor((i * s) / 7) !== Math.floor(((i - 1) * s) / 7)) studyDays.push(addDays(today, i));
   }
 
-  // 3. Répartition
   const T = list.length;
   const S = studyDays.length;
   const warnings: CrunchWarning[] = [];
@@ -199,11 +218,11 @@ export function crunch(input: CrunchInput): CrunchResult {
 
   let dayOf: (k: number) => string;
   if (T <= S) {
-    dayOf = (k) => studyDays[Math.floor((k * S) / T)];
+    dayOf = (k) => studyDays[Math.floor((k * S) / T)] ?? today;
   } else {
     const perDay = Math.ceil(T / S);
     warnings.push("capacity");
-    dayOf = (k) => studyDays[Math.min(S - 1, Math.floor(k / perDay))];
+    dayOf = (k) => studyDays[Math.min(S - 1, Math.floor(k / perDay))] ?? today;
   }
 
   const tasks: PlannedTask[] = list.map((t, k) => ({

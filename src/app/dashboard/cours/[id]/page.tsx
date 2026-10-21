@@ -1,200 +1,234 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, BookOpen, CalendarDays, Clock3, ListChecks, Play, Sparkles } from "lucide-react";
-import { CourseTaskRow } from "@/components/course/course-task-row";
-import { byDate, nextHref, type TaskLite } from "@/lib/course-stats";
+import { ArrowLeft, BookOpen, CalendarDays, Check, Info } from "lucide-react";
 import { diffDays, formatMinutes, formatShortDate, todayInLibreville } from "@/lib/dates";
+import { countWords } from "@/lib/reading";
 import { getCurrentProfile } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Détail du cours — Syllabus Cruncher" };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-type Course = {
+type SectionRow = { id: string; position: number; title: string; content: string };
+type TaskRow = {
   id: string;
-  title: string;
-  exam_date: string | null;
-  is_active: boolean;
-  session_duration_min: number | null;
-  sessions_per_week: number | null;
+  section_id: string | null;
+  kind: "read" | "summary" | "review" | null;
+  part: number | null;
+  parts: number | null;
+  scheduled_date: string;
+  duration_min: number;
+  status: "todo" | "completed";
+  order_index: number;
 };
-type Section = { id: string; position: number; title: string; content: string };
-type CourseTask = TaskLite & { section_id: string | null };
 
-function excerpt(text: string) {
-  const clean = text.replace(/\s+/g, " ").trim();
-  return clean.length > 170 ? `${clean.slice(0, 167)}…` : clean;
+const KIND_LABEL = { read: "Lecture", summary: "Fiche", review: "Révision" } as const;
+
+function excerpt(content: string): string {
+  const flat = content.replace(/\s+/g, " ").trim();
+  return flat.length > 170 ? `${flat.slice(0, 167)}…` : flat;
+}
+
+function TaskLine({ task, today }: { task: TaskRow; today: string }) {
+  const done = task.status === "completed";
+  const late = !done && task.scheduled_date < today;
+  const kind = task.kind ? KIND_LABEL[task.kind] : "Tâche";
+  const part = task.parts && task.part ? ` (partie ${task.part}/${task.parts})` : "";
+
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-3 rounded-2xl px-3 py-2.5",
+        done ? "bg-surface-container-low" : "bg-surface-container"
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
+          done ? "bg-tertiary-container text-white" : "bg-surface-container-highest text-transparent"
+        )}
+      >
+        <Check className="h-4 w-4" strokeWidth={3} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className={cn("text-sm font-semibold", done && "text-on-surface-variant")}>
+          {kind}
+          {part}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 text-xs text-on-surface-variant">
+          <span className={cn(late && "font-semibold text-secondary")}>
+            {done ? "Terminé" : late ? `En retard, prévu le ${formatShortDate(task.scheduled_date)}` : formatShortDate(task.scheduled_date)}
+          </span>
+          <span>{task.duration_min} min</span>
+        </span>
+      </div>
+      {task.kind === "read" && (
+        <Link
+          href={`/dashboard/session/${task.id}`}
+          className={cn(
+            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
+            done ? "bg-surface-container-high text-primary" : "bg-primary text-on-primary"
+          )}
+        >
+          <BookOpen className="h-4 w-4" />
+          {done ? "Relire" : "Lire"}
+        </Link>
+      )}
+    </li>
+  );
 }
 
 export default async function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!UUID_RE.test(id)) notFound();
-
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
 
   const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const userId = claimsData?.claims?.sub;
-  if (!userId) redirect("/login");
-
-  const { data: courseData, error: courseError } = await supabase
+  const { data: syllabus } = await supabase
     .from("syllabi")
-    .select("id, title, exam_date, is_active, session_duration_min, sessions_per_week")
+    .select("id, title, exam_date, is_active")
     .eq("id", id)
-    .eq("user_id", userId)
     .maybeSingle();
-
-  if (courseError) throw new Error("Impossible de charger ce cours.");
-  if (!courseData) notFound();
-  const course = courseData as Course;
+  if (!syllabus) notFound();
 
   const [sectionsRes, tasksRes] = await Promise.all([
-    supabase
-      .from("sections")
-      .select("id, position, title, content")
-      .eq("syllabus_id", course.id)
-      .order("position", { ascending: true }),
+    supabase.from("sections").select("id, position, title, content").eq("syllabus_id", id).order("position"),
     supabase
       .from("tasks")
-      .select("id, syllabus_id, section_id, title, scheduled_date, duration_min, status, order_index, kind")
-      .eq("syllabus_id", course.id),
+      .select("id, section_id, kind, part, parts, scheduled_date, duration_min, status, order_index")
+      .eq("syllabus_id", id)
+      .order("order_index"),
   ]);
+  const sections = (sectionsRes.data ?? []) as SectionRow[];
+  const tasks = (tasksRes.data ?? []) as TaskRow[];
 
-  if (sectionsRes.error || tasksRes.error) throw new Error("Impossible de charger le plan du cours.");
-
-  const sections = (sectionsRes.data ?? []) as Section[];
-  const tasks = ((tasksRes.data ?? []) as CourseTask[]).sort(byDate);
-  const todo = tasks.filter((task) => task.status === "todo");
+  const today = todayInLibreville();
+  const todo = tasks.filter((t) => t.status === "todo");
   const done = tasks.length - todo.length;
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const remainingMinutes = todo.reduce((sum, task) => sum + task.duration_min, 0);
-  const next = todo[0] ?? null;
-  const today = todayInLibreville();
-  const daysLeft = course.exam_date ? diffDays(today, course.exam_date) : null;
-  const generalTasks = tasks.filter((task) => !task.section_id);
+  const remainingMinutes = todo.reduce((sum, t) => sum + t.duration_min, 0);
+  const nextRead = todo.find((t) => t.kind === "read") ?? null;
+  const daysLeft = syllabus.exam_date ? diffDays(today, syllabus.exam_date as string) : null;
+
+  const reviews = tasks.filter((t) => t.kind === "review");
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <Link href="/dashboard/cours" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-primary">
-        <ArrowLeft className="h-4 w-4" /> Mes cours
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 md:gap-6">
+      <Link href="/dashboard/cours" className="flex w-fit items-center gap-1.5 text-sm font-semibold text-primary">
+        <ArrowLeft className="h-4 w-4" />
+        Mes cours
       </Link>
 
-      <section className="overflow-hidden rounded-3xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30 md:p-7">
-        <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-          <div className="flex min-w-0 gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-fixed text-primary">
-              <BookOpen className="h-6 w-6" />
-            </span>
-            <div className="min-w-0">
-              <div className="mb-2 flex flex-wrap gap-2">
-                <span className="rounded-full bg-tertiary-fixed px-2.5 py-1 text-[11px] font-bold text-on-tertiary-fixed">
-                  {course.is_active ? "Actif" : "Archivé"}
-                </span>
-                {daysLeft !== null && daysLeft >= 0 && (
-                  <span className="rounded-full bg-secondary-fixed px-2.5 py-1 text-[11px] font-bold text-on-secondary-fixed-variant">
-                    J-{daysLeft}
-                  </span>
-                )}
-              </div>
-              <h1 className="font-heading text-3xl font-bold leading-tight tracking-tight">{course.title}</h1>
-              <p className="mt-2 text-sm text-on-surface-variant">
-                {sections.length} section{sections.length > 1 ? "s" : ""} · {tasks.length} tâche{tasks.length > 1 ? "s" : ""}
-                {course.exam_date ? ` · examen le ${formatShortDate(course.exam_date)}` : ""}
+      <section className="rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight md:text-3xl">
+              {syllabus.title as string}
+            </h1>
+            {syllabus.exam_date && (
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-on-surface-variant">
+                <CalendarDays className="h-4 w-4" />
+                Examen le {formatShortDate(syllabus.exam_date as string)}
+                {daysLeft !== null && daysLeft >= 0 ? `, dans ${daysLeft} jour${daysLeft > 1 ? "s" : ""}` : ""}
               </p>
-            </div>
+            )}
           </div>
-
-          {next ? (
-            <Link
-              href={nextHref(next)}
-              className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-on-primary shadow-md transition-transform active:scale-95"
-            >
-              <Play className="h-4 w-4" fill="currentColor" /> Continuer
-            </Link>
-          ) : (
-            <span className="rounded-xl bg-tertiary-fixed px-4 py-3 text-sm font-bold text-on-tertiary-fixed">Cours terminé 🎉</span>
+          {!syllabus.is_active && (
+            <span className="rounded-full bg-surface-container-highest px-2.5 py-1 text-[11px] font-bold text-on-surface-variant">
+              Archivé
+            </span>
           )}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl bg-surface-container-low p-4">
-            <p className="text-xs font-semibold text-on-surface-variant">Progression</p>
-            <p className="mt-1 font-heading text-2xl font-bold text-primary">{pct}%</p>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-container">
-              <div className="h-full rounded-full bg-tertiary" style={{ width: `${pct}%` }} />
-            </div>
+        <div className="mt-4 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-xs font-semibold">
+            <span className="text-on-surface-variant">
+              {done} / {tasks.length} tâches
+            </span>
+            <span>{pct}%</span>
           </div>
-          <div className="rounded-2xl bg-surface-container-low p-4">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant"><Clock3 className="h-4 w-4" /> Reste à faire</p>
-            <p className="mt-1 font-heading text-2xl font-bold">{formatMinutes(remainingMinutes)}</p>
-            <p className="text-xs text-on-surface-variant">{todo.length} tâche{todo.length > 1 ? "s" : ""}</p>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+            <div className="h-full rounded-full bg-tertiary transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
-          <div className="rounded-2xl bg-surface-container-low p-4">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant"><CalendarDays className="h-4 w-4" /> Rythme</p>
-            <p className="mt-1 font-heading text-2xl font-bold">{course.sessions_per_week ?? "—"} / sem.</p>
-            <p className="text-xs text-on-surface-variant">{course.session_duration_min ?? "—"} min par séance</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <ListChecks className="h-5 w-5 text-primary" />
-          <h2 className="font-heading text-xl font-semibold tracking-tight">Sections du cours</h2>
+          {remainingMinutes > 0 && (
+            <p className="mt-1 text-xs text-on-surface-variant">
+              Il reste environ {formatMinutes(remainingMinutes)} d&apos;étude.
+            </p>
+          )}
         </div>
 
-        {sections.length === 0 ? (
-          <p className="rounded-2xl bg-surface-container-low p-5 text-sm text-on-surface-variant">Aucune section enregistrée pour ce cours.</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {sections.map((section) => {
-              const sectionTasks = tasks.filter((task) => task.section_id === section.id);
-              const sectionDone = sectionTasks.filter((task) => task.status === "completed").length;
-              const readTask = sectionTasks.find((task) => task.kind === "read" && task.status === "todo") ?? sectionTasks.find((task) => task.kind === "read");
-
-              return (
-                <article key={section.id} className="flex flex-col gap-4 rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-wider text-primary">Section {section.position + 1}</p>
-                      <h3 className="mt-1 font-heading text-lg font-semibold leading-snug">{section.title}</h3>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-surface-container-high px-2.5 py-1 text-[11px] font-bold text-on-surface-variant">
-                      {sectionDone}/{sectionTasks.length}
-                    </span>
-                  </div>
-                  {section.content && <p className="text-sm leading-relaxed text-on-surface-variant">{excerpt(section.content)}</p>}
-                  {readTask && (
-                    <Link href={`/dashboard/session/${readTask.id}`} className="inline-flex h-10 w-fit items-center gap-2 rounded-xl bg-primary-fixed px-3.5 text-sm font-bold text-primary">
-                      <BookOpen className="h-4 w-4" /> {readTask.status === "completed" ? "Relire" : "Lire la section"}
-                    </Link>
-                  )}
-                  <div className="flex flex-col gap-2">
-                    {sectionTasks.map((task) => (
-                      <CourseTaskRow key={task.id} task={task} />
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+        {nextRead && syllabus.is_active && (
+          <Link
+            href={`/dashboard/session/${nextRead.id}`}
+            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-on-primary shadow-md transition-transform active:scale-[0.98]"
+          >
+            <BookOpen className="h-4 w-4" />
+            Lire la prochaine section
+          </Link>
         )}
       </section>
 
-      {generalTasks.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-3xl bg-surface-container-low p-4 md:p-5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <h2 className="font-heading text-xl font-semibold tracking-tight">Révisions actives</h2>
-          </div>
+      {sections.length === 0 ? (
+        <div className="flex items-start gap-3 rounded-3xl bg-surface-container-high p-5 text-sm text-on-surface-variant">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-secondary" />
           <div className="flex flex-col gap-2">
-            {generalTasks.map((task) => (
-              <CourseTaskRow key={task.id} task={task} />
-            ))}
+            <p>
+              Ce cours a été importé avant l&apos;arrivée de la lecture : ses sections ne sont pas enregistrées.
+              Réimporte-le pour lire chaque section dans l&apos;application.
+            </p>
+            <Link href="/dashboard/import" className="w-fit font-semibold text-primary">
+              Importer à nouveau
+            </Link>
           </div>
+        </div>
+      ) : (
+        <section className="flex flex-col gap-3" aria-label="Sections du cours">
+          <h2 className="font-heading text-xl font-semibold tracking-tight">
+            Sections <span className="text-on-surface-variant">({sections.length})</span>
+          </h2>
+          {sections.map((s) => {
+            const words = countWords(s.content);
+            const own = tasks.filter((t) => t.section_id === s.id && t.kind !== "review");
+            const text = excerpt(s.content);
+            return (
+              <article
+                key={s.id}
+                className="rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-heading text-lg font-semibold leading-snug">{s.title}</h3>
+                    <p className="mt-0.5 text-xs text-on-surface-variant">
+                      {words < 5 ? "Titre seul, sans texte" : `${words} mots`}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-bold text-on-surface-variant">
+                    Section {s.position + 1}
+                  </span>
+                </div>
+                {text && <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{text}</p>}
+                {own.length > 0 && (
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {own.map((t) => (
+                      <TaskLine key={t.id} task={t} today={today} />
+                    ))}
+                  </ul>
+                )}
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {reviews.length > 0 && (
+        <section className="flex flex-col gap-3" aria-label="Révisions finales">
+          <h2 className="font-heading text-xl font-semibold tracking-tight">Révisions finales</h2>
+          <ul className="flex flex-col gap-2">
+            {reviews.map((t) => (
+              <TaskLine key={t.id} task={t} today={today} />
+            ))}
+          </ul>
         </section>
       )}
     </div>

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { diffDays, todayInLibreville } from "@/lib/dates";
 import { crunch, type CrunchWarning } from "@/lib/engine/crunch";
+import type { Block } from "@/lib/extract/types";
 import { createClient } from "@/lib/supabase/server";
 
 type Input = {
@@ -11,6 +12,7 @@ type Input = {
   sessionMinutes: number;
   examDate: string;
   sessionsPerWeek: number;
+  blocks?: Block[]; // <--- Accepté depuis le client
 };
 
 export type CreateSyllabusResult =
@@ -48,12 +50,12 @@ export async function createSyllabus(input: Input): Promise<CreateSyllabusResult
       examDate: input.examDate,
       sessionsPerWeek: input.sessionsPerWeek,
       today,
+      blocks: input.blocks,
     });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Découpage impossible." };
   }
 
-  // Les règles du plan (quota, durée Pro) sont vérifiées par la base elle-même.
   const { data: syllabus, error } = await supabase
     .from("syllabi")
     .insert({
@@ -83,11 +85,10 @@ export async function createSyllabus(input: Input): Promise<CreateSyllabusResult
   }
 
   const fail = async (): Promise<CreateSyllabusResult> => {
-    await supabase.from("syllabi").delete().eq("id", syllabus.id); // on annule tout
+    await supabase.from("syllabi").delete().eq("id", syllabus.id);
     return { ok: false, error: "Création du planning impossible. Réessaie." };
   };
 
-  // Sections (le texte de chaque partie du cours)
   const { data: sectionRows, error: sectionError } = await supabase
     .from("sections")
     .insert(
@@ -105,7 +106,6 @@ export async function createSyllabus(input: Input): Promise<CreateSyllabusResult
     sectionRows.map((r: { id: string; position: number }) => [r.position, r.id])
   );
 
-  // Tâches, rattachées à leur section
   const { error: taskError } = await supabase.from("tasks").insert(
     result.tasks.map(({ section_index, ...t }) => ({
       ...t,

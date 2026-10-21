@@ -1,158 +1,222 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
-  Check,
+  Camera,
+  CheckCircle2,
   ClipboardPaste,
-  Clock3,
   FileText,
-  Lightbulb,
+  Info,
   Loader2,
-  ListChecks,
-  Sparkles,
-  Zap,
+  RefreshCw,
+  UploadCloud,
+  X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { UpgradeModal } from "@/components/upgrade-modal";
 import { createSyllabus } from "@/app/dashboard/import/actions";
+import { addDays, diffDays, formatLongDate, formatShortDate, todayInLibreville } from "@/lib/dates";
 import { crunch, type CrunchWarning } from "@/lib/engine/crunch";
-import {
-  diffDays,
-  formatMinutes,
-  formatShortDate,
-  todayInLibreville,
-} from "@/lib/dates";
-import { type PlanId } from "@/lib/plans";
+import { extractFile, ExtractError, type Block, type ExtractedDocument } from "@/lib/extract";
+import type { PlanId } from "@/lib/plans";
+import { guessTitle } from "@/lib/title-guess";
 import { cn } from "@/lib/utils";
 
 const MIN_CHARS = 200;
 const MAX_CHARS = 120_000;
-const steps = ["Ton cours", "Échéance", "Ton plan", "Vérification"] as const;
-const durations = [
-  { min: 15 },
-  { min: 25, recommended: true },
-  { min: 30 },
+const STEPS = 4;
+
+const DURATIONS = [
+  { min: 15, pro: false },
+  { min: 25, pro: false },
+  { min: 30, pro: false },
   { min: 45, pro: true },
   { min: 60, pro: true },
 ];
+const RHYTHMS = [2, 3, 4, 5, 6, 7];
+const QUICK_DATES = [
+  { label: "Dans 2 semaines", days: 14 },
+  { label: "Dans 1 mois", days: 30 },
+  { label: "Dans 2 mois", days: 60 },
+  { label: "Dans 3 mois", days: 90 },
+];
 
-const fieldClass =
-  "w-full rounded-xl bg-surface-container-low px-3 py-3 text-sm text-on-surface outline-none placeholder:text-on-surface-variant/60 focus:ring-2 focus:ring-primary/40";
-
-type Message = { type: "error" | "info"; text: string };
-
-const warningText: Record<CrunchWarning, string> = {
-  capacity: "Le rythme choisi est serré : certaines journées auront plusieurs tâches.",
-  chunks: "Aucun titre fiable détecté : le texte sera réparti en sections automatiques.",
-  truncated: "Le texte est long : seules les 60 premières sections seront planifiées.",
-  thin: "Plusieurs sections sont courtes. Vérifie le découpage avant de continuer.",
+const WARNING_TEXT: Record<CrunchWarning, string> = {
+  capacity:
+    "Il y a plus de tâches que de jours d'étude : certains jours en contiennent plusieurs. Augmente le rythme ou recule la date pour alléger.",
+  chunks: "Aucun titre de chapitre détecté : le texte sera découpé en sections de taille égale.",
+  truncated: "Plus de 60 sections détectées : seules les 60 premières seront planifiées.",
+  thin: "Ton texte ressemble à un plan de cours : la plupart des sections ne contiennent qu'un titre. La lecture sera courte.",
 };
+
+const headline = "font-heading text-[34px] font-bold leading-[1.08] tracking-tight md:text-4xl";
+const bigInput =
+  "h-16 w-full rounded-2xl bg-surface-container-lowest px-5 text-lg font-semibold shadow-sm outline-none ring-1 ring-outline-variant/40 placeholder:font-normal placeholder:text-on-surface-variant/50 focus:ring-2 focus:ring-primary";
+
+function checkStructure(blocks: Block[]) {
+  return blocks.some((block) => block.type === "heading")
+    ? []
+    : [{ message: "Aucun titre de chapitre détecté : le texte sera découpé en sections de taille égale." }];
+}
+
+function Chip({
+  selected,
+  onClick,
+  children,
+  disabled,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      disabled={disabled}
+      className={cn(
+        "flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-95",
+        selected
+          ? "bg-primary text-on-primary shadow-md"
+          : "bg-surface-container-lowest text-on-surface-variant ring-1 ring-outline-variant/40 hover:ring-primary/40"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const isPro = currentPlanId !== "free";
 
+  const defaultMode = searchParams.get("mode") === "pdf" ? "pdf" : "text";
+  const [tab, setTab] = useState<"text" | "pdf">(defaultMode);
+
   const [step, setStep] = useState(0);
-  const [title, setTitle] = useState("");
   const [text, setText] = useState("");
-  const [duration, setDuration] = useState(25);
+  const [blocks, setBlocks] = useState<Block[] | undefined>(undefined);
+  const [fileDoc, setFileDoc] = useState<ExtractedDocument | null>(null);
+  const [parsing, setParsing] = useState(false);
+
+  const [title, setTitle] = useState("");
+  const [titleTouched, setTitleTouched] = useState(false);
   const [examDate, setExamDate] = useState("");
   const [perWeek, setPerWeek] = useState(4);
+  const [duration, setDuration] = useState(25);
+  const [proNote, setProNote] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<Message | null>(null);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [quotaHit, setQuotaHit] = useState(false);
 
+  const chars = text.trim().length;
   const daysLeft = examDate ? diffDays(todayInLibreville(), examDate) : null;
-  const preview = useMemo(() => {
-    if (text.trim().length < MIN_CHARS || !examDate || daysLeft === null || daysLeft < 1 || daysLeft > 400) {
-      return null;
+  const dateOk = daysLeft !== null && daysLeft >= 1 && daysLeft <= 400;
+
+  const canContinue =
+    step === 0 ? chars >= MIN_CHARS && !parsing : step === 1 ? title.trim().length > 0 : step === 2 ? dateOk : true;
+
+  function close() {
+    if (window.history.length > 1) router.back();
+    else router.push("/dashboard");
+  }
+
+  function back() {
+    setError(null);
+    if (step === 0) close();
+    else setStep((s) => s - 1);
+  }
+
+  function next() {
+    setError(null);
+    if (!canContinue) return;
+    if (step === 0 && !titleTouched) {
+      const heading = blocks?.find((b) => b.type === "heading")?.text;
+      setTitle(heading || guessTitle(text));
     }
+    setStep((s) => Math.min(STEPS - 1, s + 1));
+  }
+
+  async function pasteFromClipboard() {
     try {
-      return crunch({
+      const clip = await navigator.clipboard.readText();
+      if (clip.trim()) {
+        setBlocks(undefined);
+        setFileDoc(null);
+        setText((prev) => (prev ? `${prev}\n\n${clip}` : clip).slice(0, MAX_CHARS));
+      } else {
+        setError("Le presse-papiers est vide. Copie d'abord ton texte.");
+      }
+    } catch {
+      setError("Impossible de lire le presse-papiers. Colle le texte directement dans la zone.");
+    }
+  }
+
+  async function handleFile(file?: File) {
+    if (!file) return;
+    setParsing(true);
+    setError(null);
+    try {
+      const doc = await extractFile(file);
+      setFileDoc(doc);
+      setBlocks(doc.blocks);
+      setText(doc.text.slice(0, MAX_CHARS));
+      if (!titleTouched) {
+        const firstHead = doc.blocks.find((b) => b.type === "heading")?.text;
+        if (firstHead) setTitle(firstHead);
+      }
+    } catch (e) {
+      setError(e instanceof ExtractError ? e.message : "Erreur de lecture du document.");
+    } finally {
+      setParsing(false);
+    }
+  }
+
+  function pickDuration(min: number, pro: boolean) {
+    if (pro && !isPro) {
+      setProNote(true);
+      return;
+    }
+    setProNote(false);
+    setDuration(min);
+  }
+
+  const structureIssues = useMemo(() => {
+    return blocks ? checkStructure(blocks) : [];
+  }, [blocks]);
+
+  const preview = useMemo(() => {
+    if (step !== 3 || !dateOk) return null;
+    try {
+      const r = crunch({
         rawContent: text.trim(),
         sessionMinutes: duration,
         examDate,
         sessionsPerWeek: perWeek,
         today: todayInLibreville(),
+        blocks,
       });
-    } catch {
-      return null;
+      return {
+        ok: true as const,
+        sections: r.unitCount,
+        tasks: r.tasks.length,
+        first: r.tasks[0]?.scheduled_date ?? null,
+        warnings: r.warnings,
+      };
+    } catch (e) {
+      return { ok: false as const, message: e instanceof Error ? e.message : "Aperçu indisponible." };
     }
-  }, [text, duration, examDate, perWeek, daysLeft]);
+  }, [step, dateOk, text, duration, examDate, perWeek, blocks]);
 
-  function pickDuration(min: number, pro?: boolean) {
-    if (pro && !isPro) {
-      setUpgradeOpen(true);
-      return;
-    }
-    setDuration(min);
-    setMessage(null);
-  }
-
-  function validateStep(): boolean {
-    setMessage(null);
-    if (step === 0) {
-      if (!title.trim()) {
-        setMessage({ type: "error", text: "Donne un nom à ton cours pour continuer." });
-        return false;
-      }
-      if (title.trim().length > 80) {
-        setMessage({ type: "error", text: "Le nom du cours doit faire 80 caractères maximum." });
-        return false;
-      }
-      if (text.trim().length < MIN_CHARS) {
-        setMessage({
-          type: "error",
-          text: `Colle au moins ${MIN_CHARS} caractères de syllabus (tu en as ${text.trim().length}).`,
-        });
-        return false;
-      }
-      return true;
-    }
-    if (step === 1) {
-      if (!examDate || daysLeft === null || daysLeft < 1 || daysLeft > 400) {
-        setMessage({ type: "error", text: "Choisis une date entre demain et dans 400 jours." });
-        return false;
-      }
-      return true;
-    }
-    if (step === 2 && !preview) {
-      setMessage({ type: "error", text: "Je n’arrive pas à générer l’aperçu. Vérifie la date et le texte du cours." });
-      return false;
-    }
-    return true;
-  }
-
-  function nextStep() {
-    if (!validateStep()) return;
-    setStep((current) => Math.min(3, current + 1));
-  }
-
-  function previousStep() {
-    setMessage(null);
-    setStep((current) => Math.max(0, current - 1));
-  }
-
-  async function pasteFromClipboard() {
-    try {
-      const pasted = await navigator.clipboard.readText();
-      if (!pasted.trim()) {
-        setMessage({ type: "info", text: "Ton presse-papiers est vide." });
-        return;
-      }
-      setText((current) => (current ? `${current}\n${pasted}` : pasted).slice(0, MAX_CHARS));
-      setMessage(null);
-    } catch {
-      setMessage({ type: "info", text: "Autorise l’accès au presse-papiers, ou colle ton texte directement dans le champ." });
-    }
-  }
-
-  async function handleSubmit() {
-    if (!validateStep()) return;
+  async function submit() {
     setLoading(true);
+    setError(null);
+    setQuotaHit(false);
     try {
       const result = await createSyllabus({
         title: title.trim(),
@@ -160,10 +224,11 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
         sessionMinutes: duration,
         examDate,
         sessionsPerWeek: perWeek,
+        blocks,
       });
       if (!result.ok) {
-        setMessage({ type: "error", text: result.error });
-        if (result.code) setUpgradeOpen(true);
+        setError(result.error);
+        setQuotaHit(Boolean(result.code));
         setLoading(false);
         return;
       }
@@ -171,211 +236,437 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
       router.push(`/dashboard?created=${result.taskCount}${notice}`);
       router.refresh();
     } catch {
-      setMessage({ type: "error", text: "Connexion au serveur impossible. Vérifie ta connexion internet." });
+      setError("Connexion au serveur impossible. Vérifie ta connexion internet.");
       setLoading(false);
     }
   }
 
-  const selectedDuration = durations.find((item) => item.min === duration);
-  const totalMinutes = preview?.tasks.reduce((sum, task) => sum + task.duration_min, 0) ?? 0;
+  const counter =
+    chars === 0
+      ? `Minimum ${MIN_CHARS} caractères`
+      : chars < MIN_CHARS
+        ? `Encore ${MIN_CHARS - chars} caractères`
+        : `${chars.toLocaleString("fr-FR")} caractères`;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-4">
-      <header className="flex flex-col gap-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Créer un cours</p>
-        <h1 className="font-heading text-2xl font-semibold leading-tight tracking-tight">Un plan clair, prêt à suivre.</h1>
-        <p className="text-sm text-on-surface-variant">Quelques détails, puis tu vérifies le planning avant de l’enregistrer.</p>
-      </header>
+    <div className="fixed inset-0 z-60 overflow-y-auto bg-surface text-on-surface">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary-fixed/60 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-secondary-fixed/50 blur-3xl"
+      />
 
-      <nav aria-label="Étapes de création" className="rounded-2xl bg-surface-container-low p-3">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          {steps.map((label, index) => (
-            <div key={label} className="flex min-w-0 items-center gap-2">
-              <span
-                className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                  index < step
-                    ? "bg-primary text-on-primary"
-                    : index === step
-                      ? "bg-primary text-on-primary"
-                      : "bg-surface text-on-surface-variant"
-                )}
-              >
-                {index < step ? <Check className="h-4 w-4" /> : index + 1}
-              </span>
-              <span className={cn("hidden truncate text-xs font-semibold sm:block", index === step ? "text-primary" : "text-on-surface-variant")}>
-                {label}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-high">
-          <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
-        </div>
-        <p className="mt-2 text-xs font-medium text-on-surface-variant">Étape {step + 1} sur {steps.length} · {steps[step]}</p>
-      </nav>
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 md:px-8">
+        <header className="flex h-16 items-center justify-between pt-3">
+          <button
+            onClick={back}
+            aria-label={step === 0 ? "Fermer" : "Retour"}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-lowest shadow-sm ring-1 ring-outline-variant/30 transition-transform active:scale-95"
+          >
+            {step === 0 ? <X className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
+          </button>
+          <span className="text-sm font-semibold text-on-surface-variant">
+            Étape {step + 1} sur {STEPS}
+          </span>
+        </header>
 
-      {step === 0 && (
-        <section className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-4 shadow-sm sm:p-6" aria-labelledby="step-course-title">
-          <div>
-            <h2 id="step-course-title" className="font-heading text-lg font-semibold">De quel cours s’agit-il ?</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">Colle le plan de cours. On s’occupe de le découper.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-surface-container-low p-1.5">
-            <button type="button" disabled className="flex items-center justify-center gap-2 rounded-lg px-2 py-2.5 text-xs font-semibold text-on-surface-variant opacity-60">
-              <FileText className="h-4 w-4" /> PDF / Word <span className="rounded bg-surface-container-high px-1 py-0.5 text-[9px] uppercase">Bientôt</span>
-            </button>
-            <button type="button" aria-pressed="true" className="flex items-center justify-center gap-2 rounded-lg bg-surface px-2 py-2.5 text-xs font-semibold text-primary shadow-sm">
-              <ClipboardPaste className="h-4 w-4" /> Copier-coller
-            </button>
-          </div>
-          <label htmlFor="title" className="text-sm font-semibold">Nom du cours</label>
-          <input id="title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} placeholder="Ex. Droit constitutionnel L2" className={fieldClass} />
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="syllabus" className="text-sm font-semibold">Texte du syllabus</label>
-            <button type="button" onClick={pasteFromClipboard} className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-              <ClipboardPaste className="h-3.5 w-3.5" /> Coller
-            </button>
-          </div>
-          <textarea id="syllabus" value={text} onChange={(event) => setText(event.target.value.slice(0, MAX_CHARS))} maxLength={MAX_CHARS} placeholder="Colle ici les chapitres, objectifs et notions importantes…" className={cn(fieldClass, "min-h-52 resize-y leading-relaxed")} />
-          <div className="flex justify-between text-xs text-on-surface-variant">
-            <span>{text.length.toLocaleString("fr-FR")} caractères · minimum {MIN_CHARS}</span>
-            {text.length > 0 && <button type="button" onClick={() => setText("")} className="font-semibold text-primary">Effacer</button>}
-          </div>
-        </section>
-      )}
+        <main
+          key={step}
+          className="flex flex-1 flex-col pt-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-4 motion-safe:duration-300"
+        >
+          {step === 0 && (
+            <>
+              <h1 className={headline}>Ajoute ton cours</h1>
+              <p className="mt-2 text-base text-on-surface-variant">
+                {tab === "pdf"
+                  ? "Importe ton fichier PDF ou Word. Les chapitres, listes et tableaux sont préservés."
+                  : "Colle le texte de ton syllabus ou de ton cours. L'application le découpe en sections."}
+              </p>
 
-      {step === 1 && (
-        <section className="flex flex-col gap-5 rounded-2xl bg-surface-container-lowest p-4 shadow-sm sm:p-6" aria-labelledby="step-date-title">
-          <div>
-            <h2 id="step-date-title" className="font-heading text-lg font-semibold">Quand as-tu ton examen ?</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">On répartit les séances jusqu’à cette date, sans planifier le jour de l’épreuve.</p>
-          </div>
-          <label htmlFor="exam-date" className="flex items-center gap-2 text-sm font-semibold"><CalendarDays className="h-4 w-4 text-primary" />Date du partiel ou de l’examen final</label>
-          <input id="exam-date" type="date" value={examDate} min={todayInLibreville()} onChange={(event) => setExamDate(event.target.value)} className={cn(fieldClass, "cursor-pointer")} />
-          {daysLeft !== null && (
-            <p className={cn("text-sm font-medium", daysLeft >= 1 && daysLeft <= 400 ? "text-primary" : "text-destructive")}>
-              {daysLeft >= 1 && daysLeft <= 400 ? `Il reste ${daysLeft} jour${daysLeft > 1 ? "s" : ""}.` : "Choisis une date entre demain et dans 400 jours."}
-            </p>
-          )}
-          <div className="flex flex-col gap-3 rounded-xl bg-surface-container-low p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold">Rythme hebdomadaire</p>
-              <p className="text-xs text-on-surface-variant">Combien de séances veux-tu faire chaque semaine ?</p>
-            </div>
-            <div className="flex items-center gap-3 self-start rounded-xl bg-surface px-2 py-1.5 shadow-sm sm:self-auto">
-              <button type="button" aria-label="Réduire le nombre de séances" onClick={() => setPerWeek((value) => Math.max(1, value - 1))} className="h-9 w-9 rounded-lg bg-surface-container-low text-lg font-bold text-primary">−</button>
-              <span className="min-w-12 text-center font-heading text-lg font-semibold">{perWeek} / 7</span>
-              <button type="button" aria-label="Augmenter le nombre de séances" onClick={() => setPerWeek((value) => Math.min(7, value + 1))} className="h-9 w-9 rounded-lg bg-surface-container-low text-lg font-bold text-primary">+</button>
-            </div>
-          </div>
-          <p className="rounded-xl bg-surface-container-high p-3 text-sm text-on-surface-variant">Tu pourras ajuster les tâches dans ton planning après la création.</p>
-        </section>
-      )}
-
-      {step === 2 && (
-        <section className="flex flex-col gap-5" aria-labelledby="step-plan-title">
-          <div>
-            <h2 id="step-plan-title" className="font-heading text-lg font-semibold">Voici le découpage proposé</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">Choisis la durée d’une séance et vérifie l’aperçu avant de continuer.</p>
-          </div>
-          <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm sm:p-6">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold">Durée par séance</span>
-              <span className="text-xs font-medium text-secondary">25 min conseillé</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {durations.map(({ min, recommended, pro }) => (
-                <button key={min} type="button" onClick={() => pickDuration(min, pro)} aria-pressed={duration === min} className={cn("flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 py-2 text-sm font-semibold shadow-sm transition-colors", duration === min ? "bg-primary text-on-primary" : "bg-surface-container-low text-on-surface")}>
-                  {min} min {pro && !isPro && <span className="rounded bg-secondary-container px-1 text-[9px] font-bold text-on-secondary">PRO</span>}{recommended && <span className="sr-only">recommandé</span>}
+              {/* Onglets interactifs */}
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab("text")}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all active:scale-95",
+                    tab === "text"
+                      ? "bg-primary text-on-primary shadow-sm"
+                      : "bg-surface-container-lowest text-on-surface-variant ring-1 ring-outline-variant/30"
+                  )}
+                >
+                  <ClipboardPaste className="h-4 w-4" />
+                  Texte
                 </button>
-              ))}
-            </div>
-          </div>
-          {preview ? (
-            <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-heading text-lg font-semibold">{title.trim()}</p>
-                  <p className="mt-1 text-sm text-on-surface-variant">Jusqu’au {formatShortDate(examDate)} · {perWeek} séances par semaine</p>
+
+                <button
+                  type="button"
+                  onClick={() => setTab("pdf")}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all active:scale-95",
+                    tab === "pdf"
+                      ? "bg-primary text-on-primary shadow-sm"
+                      : "bg-surface-container-lowest text-on-surface-variant ring-1 ring-outline-variant/30"
+                  )}
+                >
+                  <FileText className="h-4 w-4" />
+                  PDF
+                </button>
+
+                <span className="flex items-center gap-1.5 rounded-full bg-surface-container-lowest/60 px-4 py-2 text-sm font-semibold text-on-surface-variant/70 ring-1 ring-outline-variant/20">
+                  <Camera className="h-4 w-4" />
+                  Photo
+                  <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[11px] font-bold">
+                    Bientôt
+                  </span>
+                </span>
+              </div>
+
+              {/* Mode PDF */}
+              {tab === "pdf" ? (
+                <div className="mt-4 flex min-h-72 flex-1 flex-col justify-center rounded-3xl bg-surface-container-lowest p-6 text-center shadow-sm ring-1 ring-outline-variant/40">
+                  {parsing ? (
+                    <div className="flex flex-col items-center gap-3">
+                      <Loader2 className="h-9 w-9 animate-spin text-primary" />
+                      <p className="font-heading text-base font-semibold">Analyse du document...</p>
+                      <p className="text-xs text-on-surface-variant">Extraction des chapitres, listes et tableaux</p>
+                    </div>
+                  ) : fileDoc ? (
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary-fixed text-secondary">
+                        <CheckCircle2 className="h-7 w-7" />
+                      </div>
+                      <div>
+                        <p className="font-heading text-lg font-bold">{fileDoc.fileName}</p>
+                        <p className="text-xs text-on-surface-variant">
+                          {fileDoc.blocks.length} blocs structurés · {chars.toLocaleString("fr-FR")} caractères
+                        </p>
+                      </div>
+
+                      {structureIssues.length > 0 && (
+                        <div className="mt-2 w-full max-w-sm text-left">
+                          {structureIssues.map((issue, idx) => (
+                            <p
+                              key={idx}
+                              className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-surface-container px-2.5 py-1.5 text-xs text-on-surface-variant"
+                            >
+                              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" />
+                              {issue.message}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
+                      <label className="mt-3 flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-primary underline underline-offset-2">
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Changer de fichier
+                        <input
+                          type="file"
+                          accept=".pdf,.docx,application/pdf"
+                          className="sr-only"
+                          onChange={(e) => handleFile(e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <label className="flex cursor-pointer flex-col items-center gap-3 py-6">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-primary-fixed text-primary shadow-sm">
+                        <UploadCloud className="h-8 w-8" />
+                      </div>
+                      <div>
+                        <p className="font-heading text-lg font-bold">Dépose ton PDF ou Word ici</p>
+                        <p className="mt-0.5 text-xs text-on-surface-variant">Fichiers .pdf et .docx jusqu'à 15 Mo</p>
+                      </div>
+                      <span className="mt-2 rounded-full bg-primary px-5 py-2.5 text-xs font-semibold text-on-primary shadow-sm transition-transform active:scale-95">
+                        Parcourir les fichiers
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,.docx,application/pdf"
+                        className="sr-only"
+                        onChange={(e) => handleFile(e.target.files?.[0])}
+                      />
+                    </label>
+                  )}
                 </div>
-                <Sparkles className="h-5 w-5 shrink-0 text-primary" />
-              </div>
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                <div className="rounded-xl bg-surface-container-low p-3"><p className="font-heading text-xl font-bold text-primary">{preview.sections.length}</p><p className="text-xs text-on-surface-variant">sections</p></div>
-                <div className="rounded-xl bg-surface-container-low p-3"><p className="font-heading text-xl font-bold text-primary">{preview.tasks.length}</p><p className="text-xs text-on-surface-variant">séances</p></div>
-                <div className="rounded-xl bg-surface-container-low p-3"><p className="font-heading text-xl font-bold text-primary">{formatMinutes(totalMinutes)}</p><p className="text-xs text-on-surface-variant">au total</p></div>
-              </div>
-              <div className="mt-5">
-                <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><ListChecks className="h-4 w-4 text-primary" />Premières séances</p>
-                <ul className="flex flex-col gap-2">
-                  {preview.tasks.slice(0, 4).map((task) => (
-                    <li key={`${task.order_index}-${task.title}`} className="flex items-center justify-between gap-3 rounded-xl bg-surface-container-low px-3 py-2.5">
-                      <span className="min-w-0 truncate text-sm font-medium">{task.title}</span>
-                      <span className="shrink-0 text-xs text-on-surface-variant">{formatShortDate(task.scheduled_date)}</span>
-                    </li>
-                  ))}
-                </ul>
-                {preview.tasks.length > 4 && <p className="mt-2 text-xs text-on-surface-variant">+ {preview.tasks.length - 4} autres séances dans le planning</p>}
-              </div>
-              {preview.warnings.length > 0 && <div className="mt-4 flex flex-col gap-2">{preview.warnings.map((warning) => <p key={warning} className="rounded-xl bg-secondary-fixed px-3 py-2 text-xs text-on-secondary-fixed-variant">{warningText[warning]}</p>)}</div>}
-            </div>
-          ) : (
-            <p className="rounded-xl bg-error-container p-4 text-sm text-destructive">Aperçu indisponible. Vérifie que la date d’examen est valide et que le syllabus contient au moins {MIN_CHARS} caractères.</p>
+              ) : (
+                /* Mode Texte */
+                <div className="mt-4 flex min-h-72 flex-1 flex-col rounded-3xl bg-surface-container-lowest p-3 shadow-sm ring-1 ring-outline-variant/40 focus-within:ring-2 focus-within:ring-primary">
+                  <label htmlFor="course-text" className="sr-only">
+                    Texte du cours
+                  </label>
+                  <textarea
+                    id="course-text"
+                    value={text}
+                    onChange={(e) => {
+                      setBlocks(undefined);
+                      setFileDoc(null);
+                      setText(e.target.value.slice(0, MAX_CHARS));
+                    }}
+                    placeholder="Colle ici le contenu de ton plan de cours : chapitres, parties, objectifs."
+                    className="min-h-56 w-full flex-1 resize-none bg-transparent p-2 text-base leading-relaxed outline-none placeholder:text-on-surface-variant/60"
+                  />
+                  <div className="flex items-center justify-between gap-2 border-t border-outline-variant/30 px-2 pt-2.5">
+                    <span
+                      className={cn(
+                        "text-xs font-medium",
+                        chars >= MIN_CHARS ? "text-tertiary" : "text-on-surface-variant"
+                      )}
+                    >
+                      {counter}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {text.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setText("");
+                            setBlocks(undefined);
+                            setFileDoc(null);
+                          }}
+                          className="px-2 text-xs font-semibold text-on-surface-variant hover:text-on-surface"
+                        >
+                          Effacer
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={pasteFromClipboard}
+                        className="flex h-9 items-center gap-1.5 rounded-full bg-primary-fixed px-3.5 text-xs font-bold text-primary transition-transform active:scale-95"
+                      >
+                        <ClipboardPaste className="h-4 w-4" />
+                        Coller
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
-        </section>
-      )}
 
-      {step === 3 && (
-        <section className="flex flex-col gap-4 rounded-2xl bg-surface-container-lowest p-4 shadow-sm sm:p-6" aria-labelledby="step-review-title">
-          <div>
-            <h2 id="step-review-title" className="font-heading text-lg font-semibold">Tout est prêt ?</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">Relis les paramètres. Le planning sera créé après confirmation.</p>
-          </div>
-          <div className="divide-y divide-outline-variant/40 rounded-xl bg-surface-container-low px-4">
-            <div className="flex items-start justify-between gap-4 py-3"><span className="text-sm text-on-surface-variant">Cours</span><span className="text-right text-sm font-semibold">{title.trim()}</span></div>
-            <div className="flex items-start justify-between gap-4 py-3"><span className="text-sm text-on-surface-variant">Examen</span><span className="text-right text-sm font-semibold">{examDate ? formatShortDate(examDate) : "À définir"}</span></div>
-            <div className="flex items-start justify-between gap-4 py-3"><span className="text-sm text-on-surface-variant">Rythme</span><span className="text-right text-sm font-semibold">{perWeek} séances / semaine</span></div>
-            <div className="flex items-start justify-between gap-4 py-3"><span className="text-sm text-on-surface-variant">Durée</span><span className="text-right text-sm font-semibold">{duration} min par séance</span></div>
-            <div className="flex items-start justify-between gap-4 py-3"><span className="text-sm text-on-surface-variant">Plan généré</span><span className="text-right text-sm font-semibold">{preview ? `${preview.sections.length} sections · ${preview.tasks.length} séances` : "Aperçu indisponible"}</span></div>
-          </div>
-          <div className="flex items-start gap-3 rounded-xl bg-surface-container-high p-3">
-            <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <p className="text-sm text-on-surface-variant">Les tâches seront réparties à partir d’aujourd’hui et s’arrêteront la veille de l’examen. Tu pourras ensuite les suivre dans le planning.</p>
-          </div>
-        </section>
-      )}
+          {step === 1 && (
+            <>
+              <h1 className={headline}>Comment s'appelle ce cours ?</h1>
+              <input
+                autoFocus
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setTitleTouched(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") next();
+                }}
+                maxLength={80}
+                aria-label="Nom du cours"
+                placeholder="Ex : Droit des obligations"
+                className={cn(bigInput, "mt-8")}
+              />
+              <p className="mt-3 text-sm text-on-surface-variant">
+                {!titleTouched && title
+                  ? "Nom proposé d'après votre document. Modifie-le si besoin."
+                  : "Tu le retrouveras dans Mes cours."}
+              </p>
+            </>
+          )}
 
-      {message && (
-        <p role={message.type === "error" ? "alert" : "status"} className={cn("rounded-xl px-3 py-2.5 text-sm", message.type === "error" ? "bg-error-container text-destructive" : "bg-surface-container-high text-on-surface-variant")}>
-          {message.text}
-        </p>
-      )}
+          {step === 2 && (
+            <>
+              <h1 className={headline}>Pour quand est ton examen ?</h1>
+              <p className="mb-3 mt-6 text-sm font-semibold text-on-surface-variant">Raccourcis</p>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_DATES.map((q) => {
+                  const value = addDays(todayInLibreville(), q.days);
+                  return (
+                    <Chip key={q.days} selected={examDate === value} onClick={() => setExamDate(value)}>
+                      {q.label}
+                    </Chip>
+                  );
+                })}
+              </div>
+              <label htmlFor="exam-date" className="mb-2 mt-6 text-sm font-semibold text-on-surface-variant">
+                Ou choisis la date exacte
+              </label>
+              <input
+                id="exam-date"
+                type="date"
+                value={examDate}
+                min={addDays(todayInLibreville(), 1)}
+                max={addDays(todayInLibreville(), 400)}
+                onChange={(e) => setExamDate(e.target.value)}
+                className={cn(bigInput, "cursor-pointer")}
+              />
+              {dateOk && daysLeft !== null && (
+                <div className="mt-5 flex items-center gap-4 rounded-3xl bg-secondary-fixed/70 p-4">
+                  <span className="font-heading text-3xl font-bold text-secondary">J-{daysLeft}</span>
+                  <span className="text-sm font-semibold text-on-secondary-fixed-variant">
+                    {formatLongDate(examDate)}
+                  </span>
+                </div>
+              )}
+              {examDate && !dateOk && (
+                <p role="alert" className="mt-4 rounded-xl bg-error-container px-3 py-2 text-sm text-destructive">
+                  Choisis une date entre demain et dans 400 jours.
+                </p>
+              )}
+            </>
+          )}
 
-      <div className="flex gap-3">
-        {step > 0 && (
-          <button type="button" onClick={previousStep} disabled={loading} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-surface-container-low px-4 text-sm font-semibold text-on-surface disabled:opacity-60">
-            <ArrowLeft className="h-4 w-4" /> Retour
-          </button>
-        )}
-        {step < 3 ? (
-          <button type="button" onClick={nextStep} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-heading text-sm font-semibold text-on-primary shadow-md transition-transform active:scale-[0.99]">
-            Continuer <ArrowRight className="h-4 w-4" />
-          </button>
-        ) : (
-          <button type="button" onClick={handleSubmit} disabled={loading || !preview} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-heading text-sm font-semibold text-on-primary shadow-md transition-transform active:scale-[0.99] disabled:opacity-60">
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-            {loading ? "Création du planning…" : "Créer mon planning"}
-          </button>
-        )}
+          {step === 3 && (
+            <>
+              <h1 className={headline}>Quel rythme te convient ?</h1>
+
+              <p className="mb-3 mt-6 text-sm font-semibold text-on-surface-variant">Sessions par semaine</p>
+              <div className="flex flex-wrap gap-2">
+                {RHYTHMS.map((n) => (
+                  <Chip key={n} selected={perWeek === n} onClick={() => setPerWeek(n)}>
+                    {n}
+                  </Chip>
+                ))}
+              </div>
+
+              <p className="mb-3 mt-6 text-sm font-semibold text-on-surface-variant">Durée d&apos;une session</p>
+              <div className="flex flex-wrap gap-2">
+                {DURATIONS.map((d) => (
+                  <Chip
+                    key={d.min}
+                    selected={duration === d.min}
+                    onClick={() => pickDuration(d.min, d.pro)}
+                  >
+                    {d.min} min
+                    {d.pro && !isPro && (
+                      <span className="rounded bg-secondary-container px-1.5 py-0.5 text-[10px] font-bold text-on-secondary">
+                        PRO
+                      </span>
+                    )}
+                  </Chip>
+                ))}
+              </div>
+              {proNote && (
+                <p className="mt-3 flex items-start gap-2 rounded-xl bg-surface-container-high px-3 py-2.5 text-sm text-on-surface-variant">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
+                  <span>
+                    Les sessions de 45 et 60 minutes font partie du plan Pro.{" "}
+                    <Link
+                      href="/dashboard/offres"
+                      target="_blank"
+                      className="font-semibold text-primary underline underline-offset-2"
+                    >
+                      Voir les offres
+                    </Link>
+                  </span>
+                </p>
+              )}
+
+              {preview && (
+                <section
+                  aria-live="polite"
+                  className="mt-7 rounded-3xl bg-surface-container-lowest p-5 shadow-sm ring-1 ring-outline-variant/30"
+                >
+                  <h2 className="font-heading text-lg font-semibold">Ton plan</h2>
+                  {preview.ok ? (
+                    <>
+                      <dl className="mt-3 grid grid-cols-3 gap-3 text-center">
+                        <div className="rounded-2xl bg-primary-fixed px-2 py-3 text-on-primary-fixed">
+                          <dd className="font-heading text-2xl font-bold">{preview.sections}</dd>
+                          <dt className="text-xs font-semibold">sections</dt>
+                        </div>
+                        <div className="rounded-2xl bg-tertiary-fixed px-2 py-3 text-on-tertiary-fixed">
+                          <dd className="font-heading text-2xl font-bold">{preview.tasks}</dd>
+                          <dt className="text-xs font-semibold">tâches</dt>
+                        </div>
+                        <div className="rounded-2xl bg-secondary-fixed px-2 py-3 text-on-secondary-fixed-variant">
+                          <dd className="font-heading text-2xl font-bold">{daysLeft}</dd>
+                          <dt className="text-xs font-semibold">jours</dt>
+                        </div>
+                      </dl>
+                      {preview.first && (
+                        <p className="mt-3 text-sm text-on-surface-variant">
+                          Première session le {formatShortDate(preview.first)}, examen le{" "}
+                          {formatShortDate(examDate)}.
+                        </p>
+                      )}
+                      {preview.warnings.map((w) => (
+                        <p
+                          key={w}
+                          className="mt-3 flex items-start gap-2 rounded-xl bg-secondary-fixed/60 px-3 py-2 text-sm text-on-secondary-fixed-variant"
+                        >
+                          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                          {WARNING_TEXT[w]}
+                        </p>
+                      ))}
+                    </>
+                  ) : (
+                    <p className="mt-2 text-sm text-destructive">{preview.message}</p>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+        </main>
+
+        <footer className="pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5">
+          {error && (
+            <div role="alert" className="mb-3 rounded-xl bg-error-container px-3 py-2 text-sm text-destructive">
+              {error}
+              {quotaHit && (
+                <>
+                  {" "}
+                  <Link
+                    href="/dashboard/offres"
+                    target="_blank"
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    Voir les offres
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
+
+          {step < STEPS - 1 ? (
+            <button
+              onClick={next}
+              disabled={!canContinue}
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-on-primary shadow-lg shadow-primary/30 transition-all active:scale-[0.98] disabled:bg-primary/40 disabled:shadow-none"
+            >
+              Continuer
+              <ArrowRight className="h-5 w-5" />
+            </button>
+          ) : (
+            <button
+              onClick={submit}
+              disabled={loading || !preview?.ok}
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-on-primary shadow-lg shadow-primary/30 transition-all active:scale-[0.98] disabled:bg-primary/40 disabled:shadow-none"
+            >
+              {loading && <Loader2 className="h-5 w-5 animate-spin" />}
+              {loading ? "Création du plan" : "Créer mon plan"}
+            </button>
+          )}
+
+          <div
+            role="progressbar"
+            aria-label="Progression"
+            aria-valuemin={1}
+            aria-valuemax={STEPS}
+            aria-valuenow={step + 1}
+            className="mt-4 flex items-center justify-center gap-2"
+          >
+            {Array.from({ length: STEPS }).map((_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "h-2 rounded-full transition-all duration-300",
+                  i === step ? "w-6 bg-primary" : "w-2 bg-outline-variant"
+                )}
+              />
+            ))}
+          </div>
+        </footer>
       </div>
-
-      <div className="flex items-start gap-3 rounded-2xl bg-surface-container-high p-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary-fixed text-on-secondary-fixed-variant"><Lightbulb className="h-5 w-5" /></span>
-        <p className="text-xs leading-relaxed text-on-surface-variant"><span className="font-semibold text-on-surface">Conseil anti-paralysie.</span> Des séances courtes sont plus faciles à démarrer qu’un long bloc. Commence petit, tu continueras plus longtemps.</p>
-      </div>
-
-      <UpgradeModal planId="pro" open={upgradeOpen} onOpenChange={setUpgradeOpen} />
     </div>
   );
 }
