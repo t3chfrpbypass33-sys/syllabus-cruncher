@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Crown, Loader2, LogOut, Plus, Settings, Zap } from "lucide-react";
+import { Crown, Loader2, LogOut, Plus, Settings, Zap, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { PlanId } from "@/lib/plans";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ const titles: Record<string, string> = {
   "/dashboard/import": "Ajouter un cours",
   "/dashboard/offres": "Offres",
   "/dashboard/settings": "Paramètres",
+  "/dashboard/admin": "Administration",
 };
 
 export function AppHeader({
@@ -25,12 +26,14 @@ export function AppHeader({
   email,
   subtitle,
   plan,
+  isAdmin = false,
 }: {
   initial: string;
   name: string;
   email: string;
   subtitle: string;
   plan: PlanId;
+  isAdmin?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -153,6 +156,7 @@ export function AppHeader({
                     <p className="truncate text-sm font-semibold">{name}</p>
                     <p className="truncate text-xs text-on-surface-variant">{email}</p>
                   </div>
+
                   <Link
                     href="/dashboard/settings"
                     onClick={() => setMenuOpen(false)}
@@ -161,6 +165,18 @@ export function AppHeader({
                     <Settings className="h-4 w-4" />
                     Paramètres
                   </Link>
+
+                  {isAdmin && (
+                    <Link
+                      href="/dashboard/admin"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-amber-600 hover:bg-amber-500/10"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      Administration
+                    </Link>
+                  )}
+
                   {!subscribed && (
                     <Link
                       href="/dashboard/offres"
@@ -171,6 +187,7 @@ export function AppHeader({
                       Offres &amp; Premium
                     </Link>
                   )}
+
                   <button
                     onClick={signOut}
                     disabled={leaving}

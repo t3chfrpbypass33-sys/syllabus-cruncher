@@ -57,9 +57,28 @@ function Feature({
   );
 }
 
-export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
+export function OffresView({
+  currentPlanId,
+  customPrices,
+}: {
+  currentPlanId: PlanId;
+  customPrices?: { pro: number; premium: number };
+}) {
   const [billing, setBilling] = useState<Billing>("monthly");
-  const pro = priceFor(getPlan("pro"), billing);
+
+  // Tarification Pro dynamique ou par défaut
+  const proMonthly = customPrices?.pro ?? getPlan("pro").price;
+  const pro =
+    billing === "monthly"
+      ? { perMonth: proMonthly, total: proMonthly, savings: 0 }
+      : {
+          perMonth: Math.round(proMonthly * 0.8),
+          total: Math.round(proMonthly * 12 * 0.8),
+          savings: Math.round(proMonthly * 12 * 0.2),
+        };
+
+  // Tarification Premium dynamique ou par défaut
+  const premiumMonthly = customPrices?.premium ?? getPlan("premium").price;
 
   const annualText = (p: typeof pro) =>
     `Facturé ${formatFCFA(p.total)} FCFA / an (Économisez ${formatFCFA(p.savings)} FCFA)`;
@@ -228,6 +247,7 @@ export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
           <UpgradeButton
             planId="pro"
             billing={billing}
+            customPrice={proMonthly}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-on-primary shadow-lg shadow-primary/25 transition-transform active:scale-[0.98]"
           >
             Passer au Plan Pro
@@ -252,7 +272,7 @@ export function OffresView({ currentPlanId }: { currentPlanId: PlanId }) {
           </div>
           <p className="flex items-baseline gap-1">
             <span className="font-heading text-4xl font-bold leading-10">
-              {formatFCFA(getPlan("premium").price)}
+              {formatFCFA(premiumMonthly)}
             </span>
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-semibold">FCFA</span>

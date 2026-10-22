@@ -10,7 +10,7 @@ export const getCurrentProfile = cache(async () => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, email, tier, subscription_end_date, filiere, school, level, onboarded_at")
+    .select("full_name, email, tier, subscription_end_date, filiere, school, level, onboarded_at, is_admin")
     .eq("id", claims.sub)
     .maybeSingle();
 
@@ -19,7 +19,6 @@ export const getCurrentProfile = cache(async () => {
   const tier = (profile?.tier ?? "free") as PlanId;
   const endDate = (profile?.subscription_end_date ?? null) as string | null;
 
-  // Un abonnement expiré retombe en gratuit (comme dans la base)
   const paidActive = tier !== "free" && !!endDate && new Date(endDate).getTime() > Date.now();
 
   return {
@@ -32,6 +31,7 @@ export const getCurrentProfile = cache(async () => {
     school: (profile?.school ?? null) as string | null,
     level: (profile?.level ?? null) as string | null,
     onboarded: Boolean(profile?.onboarded_at),
+    isAdmin: Boolean(profile?.is_admin),
     tier,
     effectiveTier: (paidActive ? tier : "free") as PlanId,
     subscriptionEndDate: endDate,

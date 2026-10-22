@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { CreditCard, Loader2, ShieldCheck, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CreditCard, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { startCheckout } from "@/lib/checkout";
 import { formatFCFA, getPlan, priceFor, type Billing, type PaidPlanId } from "@/lib/plans";
 
 export function UpgradeModal({
@@ -25,32 +25,18 @@ export function UpgradeModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const router = useRouter();
   const plan = getPlan(planId);
   const price = priceFor(plan, billing);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  function handleOpenChange(next: boolean) {
-    if (loading) return;
-    if (!next) setError(null);
-    onOpenChange(next);
-  }
-
-  async function handleConfirm() {
-    setLoading(true);
-    setError(null);
-    try {
-      const { checkoutUrl } = await startCheckout(planId, billing);
-      window.location.href = checkoutUrl;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Une erreur est survenue. Réessaie.");
-      setLoading(false);
-    }
+  function handleGoToCheckout() {
+    onOpenChange(false);
+    router.push(`/dashboard/paiement?plan=${planId}&billing=${billing}`);
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-heading text-xl">Passer au Plan {plan.name}</DialogTitle>
           <DialogDescription>
@@ -60,12 +46,14 @@ export function UpgradeModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-xl bg-surface-container-low p-4">
+        <div className="rounded-2xl bg-surface-container-low p-4 dark:bg-slate-800/60">
           <p className="flex items-baseline gap-1">
             <span className="font-heading text-3xl font-bold text-primary">
               {formatFCFA(price.perMonth)}
             </span>
-            <span className="text-sm text-on-surface-variant">FCFA / mois</span>
+            <span className="text-xs font-semibold uppercase text-on-surface-variant">
+              FCFA / mois
+            </span>
           </p>
           {billing === "annual" && (
             <p className="mt-1 text-xs font-semibold text-tertiary">
@@ -73,41 +61,33 @@ export function UpgradeModal({
               {formatFCFA(price.savings)} FCFA)
             </p>
           )}
-          <ul className="mt-3 flex flex-col gap-1.5 text-sm">
+          <ul className="mt-3 flex flex-col gap-1.5 text-xs text-on-surface-variant">
             {plan.features.map((f) => (
-              <li key={f}>• {f}</li>
+              <li key={f} className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                {f}
+              </li>
             ))}
           </ul>
         </div>
 
         <div className="flex flex-col gap-1.5 text-xs text-on-surface-variant">
           <p className="flex items-center gap-2">
-            <Smartphone className="h-4 w-4 shrink-0" />
-            Airtel Money, Moov Money
+            <Smartphone className="h-4 w-4 shrink-0 text-primary" />
+            Airtel Money, Moov Money (Push USSD instantané)
           </p>
           <p className="flex items-center gap-2">
-            <CreditCard className="h-4 w-4 shrink-0" />
-            Carte bancaire
-          </p>
-          <p className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            Paiement sécurisé via Singpay
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+            Paiement sécurisé via Singpay Gabon
           </p>
         </div>
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-error-container px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={loading}>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             Annuler
           </Button>
-          <Button onClick={handleConfirm} disabled={loading}>
-            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {loading ? "Redirection..." : `Payer ${formatFCFA(price.total)} FCFA`}
+          <Button onClick={handleGoToCheckout} className="bg-primary text-white">
+            Payer {formatFCFA(price.total)} FCFA
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -115,7 +95,7 @@ export function UpgradeModal({
   );
 }
 
-/** Bouton quelconque qui ouvre la modale (le style vient de className). */
+/** Bouton qui redirige directement vers la page de paiement personnalisée. */
 export function UpgradeButton({
   planId = "pro",
   billing = "monthly",
@@ -127,13 +107,12 @@ export function UpgradeButton({
   className?: string;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className={className}>
-        {children}
-      </button>
-      <UpgradeModal planId={planId} billing={billing} open={open} onOpenChange={setOpen} />
-    </>
+    <Link
+      href={`/dashboard/paiement?plan=${planId}&billing=${billing}`}
+      className={className}
+    >
+      {children}
+    </Link>
   );
 }

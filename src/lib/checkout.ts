@@ -1,14 +1,12 @@
+// src/lib/checkout.ts
 import type { Billing, PaidPlanId } from "./plans";
 
-/**
- * TODO Semaine 3 : appeler POST /api/checkout/singpay
- * avec { planType, billing } et retourner { checkoutUrl }.
- */
 export async function startCheckout(
   planType: PaidPlanId,
-  billing: Billing = "monthly"
+  billing: Billing = "monthly",
+  promoCode?: string
 ): Promise<{ checkoutUrl: string }> {
-  console.info("[checkout] demandé :", planType, billing);
+  console.info("[checkout] demandé :", { planType, billing, promoCode });
   await new Promise((r) => setTimeout(r, 600));
   throw new Error("Le paiement sera activé très bientôt. Merci de ta patience !");
 }
