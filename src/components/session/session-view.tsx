@@ -18,6 +18,8 @@ import {
 import { setTaskStatus } from "@/app/dashboard/actions";
 import { countWords, parseBlocks } from "@/lib/reading";
 import { cn } from "@/lib/utils";
+import { MathText } from "./math-text";
+
 
 type Props = {
   taskId: string;
@@ -282,25 +284,85 @@ export function SessionView(p: Props) {
                   return (
                     <h3
                       key={i}
-                      className="pt-2 font-heading font-semibold tracking-tight text-primary"
-                      style={{ fontSize: fontSize + 2, lineHeight: 1.4 }}
+                      className="pt-3 font-heading font-semibold tracking-tight text-primary"
+                      style={{
+                        fontSize: fontSize + (b.level === 1 ? 4 : b.level === 2 ? 3 : 1),
+                        lineHeight: 1.4,
+                      }}
                     >
-                      {b.text}
+                      <MathText text={b.text} />
                     </h3>
                   );
                 }
+
+                if (b.type === "hr") {
+                  return <hr key={i} className="my-4 border-surface-container-high" />;
+                }
+
+                if (b.type === "table") {
+                  return (
+                    <div
+                      key={i}
+                      className="my-3 overflow-x-auto rounded-xl border border-surface-container-high bg-surface-container-low p-2"
+                    >
+                      <table className="w-full border-collapse text-left text-sm" style={textStyle}>
+                        {b.headers && b.headers.length > 0 && (
+                          <thead>
+                            <tr className="border-b border-surface-container-high bg-surface-container">
+                              {b.headers.map((h, colIdx) => (
+                                <th key={colIdx} className="px-3 py-2 font-semibold text-primary whitespace-nowrap">
+                                  <MathText text={h} />
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                        )}
+                        <tbody>
+                          {b.rows.map((row, rowIdx) => (
+                            <tr
+                              key={rowIdx}
+                              className="border-b border-surface-container-high last:border-0 hover:bg-surface-container/50"
+                            >
+                              {row.map((cell, cellIdx) => (
+                                <td key={cellIdx} className="px-3 py-2 whitespace-nowrap">
+                                  <MathText text={cell} />
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                }
+
                 if (b.type === "ul") {
                   return (
                     <ul key={i} className="list-disc space-y-1.5 pl-5" style={textStyle}>
                       {b.items.map((item, j) => (
-                        <li key={j}>{item}</li>
+                        <li key={j}>
+                          <MathText text={item} />
+                        </li>
                       ))}
                     </ul>
                   );
                 }
+
+                if (b.type === "ol") {
+                  return (
+                    <ol key={i} className="list-decimal space-y-1.5 pl-5" style={textStyle}>
+                      {b.items.map((item, j) => (
+                        <li key={j}>
+                          <MathText text={item} />
+                        </li>
+                      ))}
+                    </ol>
+                  );
+                }
+
                 return (
                   <p key={i} style={textStyle}>
-                    {b.text}
+                    <MathText text={b.text} />
                   </p>
                 );
               })}

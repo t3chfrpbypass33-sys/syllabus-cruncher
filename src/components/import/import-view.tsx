@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -94,6 +94,8 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isPro = currentPlanId !== "free";
+  const maxPhotos =
+    currentPlanId === "premium" ? 15 : currentPlanId === "pro" ? 7 : 1;
 
   const defaultMode = searchParams.get("mode") === "pdf" ? "pdf" : "text";
   const [tab, setTab] = useState<"text" | "pdf">(defaultMode);
@@ -113,6 +115,8 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quotaHit, setQuotaHit] = useState(false);
+  const [extractingImage, setExtractingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const chars = text.trim().length;
   const daysLeft = examDate ? diffDays(todayInLibreville(), examDate) : null;
@@ -156,6 +160,65 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
       setError("Impossible de lire le presse-papiers. Colle le texte directement dans la zone.");
     }
   }
+
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    // 1. Récupère la liste de tous les fichiers sélectionnés (au pluriel : files)
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    // 2. Vérification de la limite selon le plan
+    if (files.length > maxPhotos) {
+      setError(
+        `Limite atteinte : ton forfait autorise ${maxPhotos} photo(s) max simultanée(s) (${files.length} sélectionnée(s)).`
+      );
+      if (e.target) e.target.value = "";
+      return;
+    }
+
+    setError(null);
+    setExtractingImage(true);
+
+    try {
+      const formData = new FormData();
+      // On ajoute chaque photo dans l'envoi
+      files.forEach((file) => formData.append("images", file));
+
+      // Vérification préalable de la taille globale
+      const totalSizeMb = files.reduce((acc, f) => acc + f.size, 0) / (1024 * 1024);
+      if (totalSizeMb > 30) {
+        setError("Le total des photos dépasse 30 Mo. Sélectionnez des photos moins volumineuses.");
+        return;
+      }
+
+
+      const res = await fetch("/api/import/image", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Échec de l'analyse.");
+      }
+
+      if (data.text) {
+        setText((prev) =>
+          (prev ? `${prev}\n\n${data.text}` : data.text).slice(0, MAX_CHARS)
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossible d'extraire le texte de la photo."
+      );
+    } finally {
+      setExtractingImage(false);
+      if (e.target) e.target.value = "";
+    }
+  }
+
+
 
   async function handleFile(file?: File) {
     if (!file) return;
@@ -316,13 +379,31 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
                   PDF
                 </button>
 
-                <span className="flex items-center gap-1.5 rounded-full bg-surface-container-lowest/60 px-4 py-2 text-sm font-semibold text-on-surface-variant/70 ring-1 ring-outline-variant/20">
-                  <Camera className="h-4 w-4" />
-                  Photo
-                  <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[11px] font-bold">
-                    Bientôt
-                  </span>
-                </span>
+                {/* NOUVEAU BOUTON PHOTO ACTIF */}
+                <button
+                  type="button"
+                  disabled={extractingImage}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center gap-1.5 rounded-full bg-surface-container-lowest px-4 py-2 text-sm font-semibold text-on-surface-variant ring-1 ring-outline-variant/30 hover:ring-primary/40 hover:text-primary transition-all active:scale-95 disabled:opacity-50"
+                >
+                  {extractingImage ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  ) : (
+                    <Camera className="h-4 w-4" />
+                  )}
+                  <span>{extractingImage ? "Analyse en cours..." : "Photo"}</span>
+                </button>
+                
+                {/* Champ invisible pour ouvrir la caméra ou la galerie */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={handleImageUpload}
+                />
               </div>
 
               {/* Mode PDF */}

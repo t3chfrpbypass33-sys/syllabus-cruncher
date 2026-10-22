@@ -26,6 +26,7 @@ const OPTIONS: Option[] = [
     title: "Photo",
     caption: "Prendre ou ajouter une image",
     tone: "bg-tertiary-fixed text-tertiary",
+    href: "/dashboard/import?mode=photo", // Retire le badge Bientôt !
   },
 ];
 
