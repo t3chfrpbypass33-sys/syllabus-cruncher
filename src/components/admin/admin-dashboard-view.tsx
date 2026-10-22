@@ -10,11 +10,10 @@ import {
   CheckCircle2, 
   Clock, 
   XCircle, 
-  MoreHorizontal,
   PhoneCall
 } from "lucide-react";
 import { formatFCFA, type PlanId } from "@/lib/plans";
-import { updateUserSubscription } from "@/app/dashboard/admin/actions";
+import { updateUserPlan } from "@/app/dashboard/admin/actions";
 
 interface AdminUser {
   id: string;
@@ -80,13 +79,17 @@ export function AdminDashboardView({
   const handleTierChange = async (userId: string, newTier: PlanId) => {
     setUpdatingId(userId);
     try {
-      await updateUserSubscription({
+      const res = await updateUserPlan(
         userId,
-        tier: newTier,
-        durationMonths: newTier === "free" ? 0 : 1,
-      });
+        newTier,
+        newTier === "free" ? 0 : 30
+      );
+      if (!res.success) {
+        alert(res.error || "Erreur lors de la mise à jour");
+        return;
+      }
       window.location.reload();
-    } catch (e) {
+    } catch {
       alert("Erreur lors de la mise à jour");
     } finally {
       setUpdatingId(null);
@@ -217,7 +220,7 @@ export function AdminDashboardView({
                       <div className="text-[11px] text-on-surface-variant">{u.email}</div>
                     </td>
                     <td className="px-4 py-3 text-on-surface-variant">
-                      {u.school || u.filiere ? `${u.school || ""} · ${u.filiere || ""}` : "—"}
+                      {u.school || u.filiere ? `${u.school || ""} • ${u.filiere || ""}` : "—"}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -316,7 +319,7 @@ export function AdminDashboardView({
                       )}
                     </td>
                     <td className="px-4 py-3 text-on-surface-variant">
-                      {new Date(p.created_at).toLocaleString("fr-FR", {
+                      {new Date(p.created_at).toLocaleDateString("fr-FR", {
                         dateStyle: "short",
                         timeStyle: "short",
                       })}

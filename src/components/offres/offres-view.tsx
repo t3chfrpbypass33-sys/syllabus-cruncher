@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { UpgradeButton } from "@/components/upgrade-modal";
 import { cn } from "@/lib/utils";
-import { formatFCFA, getPlan, priceFor, type Billing, type PlanId } from "@/lib/plans";
+import { formatFCFA, getPlan, type Billing, type PlanId } from "@/lib/plans";
 import { WAITLIST_URL } from "@/lib/config";
 
 const faq = [
@@ -81,7 +81,7 @@ export function OffresView({
   const premiumMonthly = customPrices?.premium ?? getPlan("premium").price;
 
   const annualText = (p: typeof pro) =>
-    `Facturé ${formatFCFA(p.total)} FCFA / an (Économisez ${formatFCFA(p.savings)} FCFA)`;
+    `Facturé ${formatFCFA(p.total)} FCFA / an (économisez ${formatFCFA(p.savings)} FCFA)`;
 
   if (currentPlanId === "premium") {
     return (
@@ -247,7 +247,6 @@ export function OffresView({
           <UpgradeButton
             planId="pro"
             billing={billing}
-            customPrice={proMonthly}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-on-primary shadow-lg shadow-primary/25 transition-transform active:scale-[0.98]"
           >
             Passer au Plan Pro
@@ -277,7 +276,7 @@ export function OffresView({
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-semibold">FCFA</span>
               <span className="text-[10px] font-bold tracking-wider text-on-surface-variant">
-                / mois · prix prévu
+                / mois • prix prévu
               </span>
             </span>
           </p>
