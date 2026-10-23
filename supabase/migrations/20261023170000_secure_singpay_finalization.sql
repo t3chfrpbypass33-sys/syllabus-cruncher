@@ -57,7 +57,7 @@ BEGIN
   END IF;
 
   v_duration_days := CASE
-    WHEN lower(COALESCE(v_payment.billing, 'monthly')) = 'annual' THEN 365
+    WHEN lower(COALESCE(NULLIF(v_payment.billing, ''), NULLIF(v_payment.billing_cycle, ''), 'monthly')) IN ('annual', 'yearly', 'year') THEN 365
     ELSE 30
   END;
 
@@ -83,8 +83,7 @@ BEGIN
 
   UPDATE public.profiles
   SET tier = v_tier,
-      subscription_end_date = v_end,
-      updated_at = v_now
+      subscription_end_date = v_end
   WHERE id = v_payment.user_id;
 
   -- Count a promo redemption once, inside the same transaction as the successful payment.

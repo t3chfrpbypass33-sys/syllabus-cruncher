@@ -150,6 +150,8 @@ export async function POST(request: Request) {
         reference,
         plan: planId,
         plan_id: planId,
+        billing_cycle: billing,
+        provider: "singpay",
         billing,
         amount: 0,
         currency: "XAF",
@@ -176,7 +178,6 @@ export async function POST(request: Request) {
         .from("profiles")
         .update({
           tier: planId,
-          updated_at: new Date().toISOString(),
         })
         .eq("id", user.id);
 
@@ -207,6 +208,8 @@ export async function POST(request: Request) {
       reference,
       plan: planId,
       plan_id: planId,
+      billing_cycle: billing,
+      provider: "singpay",
       billing,
       amount: finalAmount,
       currency: "XAF",
