@@ -8,16 +8,15 @@ import {
   Check, 
   CheckCircle2, 
   Clock, 
-  HelpCircle, 
+  
   Loader2, 
   Lock, 
-  Radio, 
-  RefreshCw, 
+  
+  
   ShieldCheck, 
   Smartphone, 
   Sparkles, 
   Tag, 
-  X,
   Zap
 } from "lucide-react";
 import { formatFCFA, getPlan, priceFor, type Billing, type PaidPlanId } from "@/lib/plans";
@@ -42,7 +41,7 @@ export function CheckoutView({
   customPrices,
 }: CheckoutViewProps) {
   const router = useRouter();
-  const [planId, setPlanId] = useState<PaidPlanId>(initialPlanId);
+  const [planId] = useState<PaidPlanId>(initialPlanId);
   const [billing, setBilling] = useState<Billing>(initialBilling);
   const [operator, setOperator] = useState<Operator>("airtel");
   const [rawPhone, setRawPhone] = useState("");
@@ -62,7 +61,7 @@ export function CheckoutView({
   // État du paiement
   const [status, setStatus] = useState<"idle" | "submitting" | "waiting_ussd" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [transactionRef, setTransactionRef] = useState<string | null>(null);
+  const [, setTransactionRef] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(120);
 
   const plan = getPlan(planId);
@@ -96,11 +95,7 @@ export function CheckoutView({
   const isAirtelValid = ["074", "077", "076"].includes(currentPrefix);
   const isMoovValid = ["065", "062", "066"].includes(currentPrefix);
 
-  // Synchronisation automatique de l'opérateur selon le numéro
-  useEffect(() => {
-    if (isAirtelValid && operator !== "airtel") setOperator("airtel");
-    if (isMoovValid && operator !== "moov") setOperator("moov");
-  }, [currentPrefix, isAirtelValid, isMoovValid, operator]);
+// Synchronisation automatique gérée dans handlePhoneChange
 
   // Compte à rebours USSD
   useEffect(() => {

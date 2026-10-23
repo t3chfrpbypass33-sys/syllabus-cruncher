@@ -38,7 +38,7 @@ export function AdminView({ initialData }: AdminViewProps) {
   const [data, setData] = useState<AdminDashboardPayload>(initialData);
   const [activeTab, setActiveTab] = useState<"users" | "pricing" | "promos">("users");
   const [isPending, startTransition] = useTransition();
-  const [lastSync, setLastSync] = useState<string>("");
+  const [lastSync, setLastSync] = useState<string>(() => (typeof window !== "undefined" ? new Date().toLocaleTimeString("fr-FR") : ""));
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Filtres utilisateurs
@@ -61,9 +61,6 @@ export function AdminView({ initialData }: AdminViewProps) {
     expiresAt: "",
   });
 
-  useEffect(() => {
-    setLastSync(new Date().toLocaleTimeString("fr-FR"));
-  }, []);
 
   const refreshData = () => {
     startTransition(async () => {

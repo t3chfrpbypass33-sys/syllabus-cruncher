@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
-import { FileText, Upload, X, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { FileText, Upload,  Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 interface SyllabusDropzoneProps {
@@ -108,10 +108,10 @@ export function SyllabusDropzone({ courseId, userId, onUploadSuccess }: Syllabus
         )
         .subscribe();
 
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setStatus("error");
-      setErrorMsg(err.message || "Une erreur inattendue est survenue.");
+      setErrorMsg(err instanceof Error ? err.message : "Une erreur inattendue est survenue.");
     }
   };
 
@@ -172,7 +172,7 @@ export function SyllabusDropzone({ courseId, userId, onUploadSuccess }: Syllabus
           onClick={handleUpload}
           className="w-full py-2.5 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
         >
-          Lancer l'extraction
+          Lancer l&apos;extraction
         </button>
       )}
 

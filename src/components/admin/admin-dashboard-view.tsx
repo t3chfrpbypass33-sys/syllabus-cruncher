@@ -57,6 +57,7 @@ export function AdminDashboardView({
   const [tab, setTab] = useState<"users" | "payments">("users");
   const [search, setSearch] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [nowTimestamp] = useState(() => Date.now());
 
   const filteredUsers = initialUsers.filter((u) => {
     const q = search.toLowerCase();
@@ -211,7 +212,7 @@ export function AdminDashboardView({
               {filteredUsers.map((u) => {
                 const isPaid = u.tier !== "free";
                 const isExpired =
-                  isPaid && u.subscription_end_date && new Date(u.subscription_end_date).getTime() < Date.now();
+                  isPaid && u.subscription_end_date && new Date(u.subscription_end_date).getTime() < nowTimestamp;
 
                 return (
                   <tr key={u.id} className="hover:bg-surface-container-low/40">

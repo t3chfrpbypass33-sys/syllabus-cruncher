@@ -236,7 +236,7 @@ export async function POST(request: Request) {
 
     if (!clientId || !clientSecret || !wallet) {
       return NextResponse.json(
-        { error: "Identifiants SingPay manquants dans .env.local" },
+        { error: "Identifiants SingPay non configurés sur le serveur." },
         { status: 500 }
       );
     }

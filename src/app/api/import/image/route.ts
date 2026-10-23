@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 import { analyserImageCours, OcrResult } from "@/lib/extract/image-ocr";
 
 // Limites acceptées
@@ -33,6 +34,18 @@ function getOrderScore(res: OcrResult, indexFallback: number): number {
 }
 
 export async function POST(req: NextRequest) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json(
+      { error: "Non autorisé. Veuillez vous connecter." },
+      { status: 401 }
+    );
+  }
+
   // 1. Garde-fou : Clé API configurée
   if (!process.env.MISTRAL_API_KEY) {
     return NextResponse.json(

@@ -459,7 +459,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
                       </div>
                       <div>
                         <p className="font-heading text-lg font-bold">Dépose ton PDF ou Word ici</p>
-                        <p className="mt-0.5 text-xs text-on-surface-variant">Fichiers .pdf et .docx jusqu'à 15 Mo</p>
+                        <p className="mt-0.5 text-xs text-on-surface-variant">Fichiers .pdf et .docx jusqu&apos;à 15 Mo</p>
                       </div>
                       <span className="mt-2 rounded-full bg-primary px-5 py-2.5 text-xs font-semibold text-on-primary shadow-sm transition-transform active:scale-95">
                         Parcourir les fichiers
@@ -530,7 +530,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
 
           {step === 1 && (
             <>
-              <h1 className={headline}>Comment s'appelle ce cours ?</h1>
+              <h1 className={headline}>Comment s&apos;appelle ce cours ?</h1>
               <input
                 autoFocus
                 value={title}

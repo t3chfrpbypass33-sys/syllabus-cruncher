@@ -23,10 +23,10 @@ export default async function PaiementPage({ searchParams }: PageProps) {
   const billing: Billing = params.billing === "annual" ? "annual" : "monthly";
 
   // Récupérer les tarifs personnalisés si configurés en base
-  let customPrices = undefined;
+  let customPrices: Record<string, { monthly: number; annual: number }> | undefined = undefined;
   const { data: configs } = await supabase.from("plans_config").select("*");
   if (configs && configs.length > 0) {
-    customPrices = configs.reduce((acc: any, c: any) => {
+    customPrices = configs.reduce<Record<string, { monthly: number; annual: number }>>((acc, c) => {
       acc[c.plan_id] = {
         monthly: c.price_monthly,
         annual: c.price_annual,

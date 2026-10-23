@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 interface RouteParams {
   params: Promise<{ reference: string }>;
@@ -13,6 +14,15 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Référence requise" }, { status: 400 });
     }
 
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+    }
+
     const admin = createAdminClient();
 
     // 1. Récupérer la transaction en base
@@ -24,6 +34,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     if (fetchErr || !payment) {
       return NextResponse.json({ error: "Transaction introuvable" }, { status: 404 });
+    }
+
+    // Contrôle d'accès : seul le propriétaire de la transaction peut interroger son statut
+    if (payment.user_id !== user.id) {
+      return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
     }
 
     // Si la transaction est déjà terminée, on renvoie directement son état
@@ -136,8 +151,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     }
 
     return NextResponse.json({ status: "pending" });
-  } catch (err) {
-    console.error("[statuts/reference] Erreur :", err);
+  } catch {
+    console.error("[statuts/reference] Erreur interne lors de la vérification");
     return NextResponse.json(
       { error: "Erreur lors de la vérification du statut" },
       { status: 500 }

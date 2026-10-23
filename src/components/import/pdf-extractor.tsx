@@ -45,7 +45,7 @@ export function PdfExtractor({ onTextExtracted, disabled }: PdfExtractorProps) {
         const page = await pdf.getPage(i);
         const textContent = await page.getTextContent();
         const pageText = textContent.items
-          .map((item: any) => item.str)
+          .map((item) => ("str" in (item as { str?: string }) ? (item as { str: string }).str : ""))
           .join(" ")
           .replace(/\s+/g, " ");
         fullText += pageText + "\n\n";

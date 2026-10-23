@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       discountValue: promo.discount_value,
       amountSaved,
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "Erreur lors de la validation du code." }, { status: 500 });
   }
 }

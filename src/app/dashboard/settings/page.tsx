@@ -5,6 +5,7 @@ import { PasswordCard } from "@/components/settings/password-card";
 import { ProfileCard } from "@/components/settings/profile-card";
 import { SubscriptionCard } from "@/components/settings/subscription-card";
 import { SupportLinks } from "@/components/settings/support-links";
+import { diffDays, todayInLibreville } from "@/lib/dates";
 import { getCurrentProfile } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,7 +33,7 @@ export default async function SettingsPage() {
     ? dateFormat.format(new Date(profile.subscriptionEndDate))
     : null;
   const daysLeft = profile.subscriptionEndDate
-    ? Math.ceil((new Date(profile.subscriptionEndDate).getTime() - Date.now()) / 86_400_000)
+    ? Math.max(0, diffDays(todayInLibreville(), profile.subscriptionEndDate.slice(0, 10)))
     : null;
 
   return (
