@@ -173,8 +173,16 @@ export function PlanningView({
   }
 
   function exportCalendar() {
-    if (!isPro) setUpgradeOpen(true);
-    else showToast("Export calendrier (.ics) bientôt disponible");
+    if (!isPro) {
+      setUpgradeOpen(true);
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = "/api/calendar";
+    link.download = "syllabus-cruncher.ics";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   const monthTitle = `${MONTHS[dateParts(selected).month]} ${dateParts(selected).year}`;
@@ -260,20 +268,16 @@ export function PlanningView({
 
       {/* Actions */}
       <div className="flex items-center gap-2">
-        {!isPro && (
-          <button
-            onClick={exportCalendar}
-            className="flex flex-1 items-center justify-between rounded-xl bg-surface-container px-3 py-2.5 shadow-sm transition-transform active:scale-[0.98]"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <CalendarDays className="h-5 w-5 shrink-0 text-primary" />
-              <span className="truncate text-xs font-bold">Vers Calendar</span>
-            </span>
-            <span className="rounded bg-primary-container px-1.5 py-0.5 text-[10px] font-bold uppercase text-on-primary-container">
-              Pro
-            </span>
-          </button>
-        )}
+        <button
+          onClick={exportCalendar}
+          className="flex flex-1 items-center justify-between rounded-xl bg-surface-container px-3 py-2.5 shadow-sm transition-transform active:scale-[0.98]"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <CalendarDays className="h-5 w-5 shrink-0 text-primary" />
+            <span className="truncate text-xs font-bold">Vers Calendar</span>
+          </span>
+          {!isPro && <span className="rounded bg-primary-container px-1.5 py-0.5 text-[10px] font-bold uppercase text-on-primary-container">Pro</span>}
+        </button>
         <button
           onClick={copyPlan}
           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-surface-container-lowest px-3 py-2.5 shadow-sm transition-transform active:scale-[0.98]"
