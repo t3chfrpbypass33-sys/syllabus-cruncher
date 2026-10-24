@@ -21,6 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import { SyllabusCard } from "@/components/dashboard/syllabus-card";
+import { XpProgressionCard } from "@/components/dashboard/xp-progression-card";
 import { TodayTasks, type TodayTask } from "@/components/dashboard/today-tasks";
 import { WeekSummary } from "@/components/dashboard/week-summary";
 import { UpgradeButton } from "@/components/upgrade-modal";
@@ -123,6 +124,7 @@ export default async function DashboardPage({
   const notices = (notice ?? "").split(",").filter((k): k is keyof typeof NOTICES => k in NOTICES);
 
   const supabase = await createClient();
+  const { data: quizProfile } = await supabase.from("profiles").select("total_xp, quiz_streak, quiz_last_activity_date").eq("id", profile.id).maybeSingle();
   const today = todayInLibreville();
 
   const { data: syllabiData } = await supabase
@@ -236,6 +238,10 @@ export default async function DashboardPage({
           {NOTICES[key]}
         </p>
       ))}
+
+      {quizProfile && (quizProfile.total_xp > 0 || quizProfile.quiz_streak > 0) && (
+        <XpProgressionCard totalXp={quizProfile.total_xp ?? 0} streak={quizProfile.quiz_streak ?? 0} todayCompleted={quizProfile.quiz_last_activity_date === today} />
+      )}
 
       {/* Accueil + série + objectif */}
       <section className="rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-6">

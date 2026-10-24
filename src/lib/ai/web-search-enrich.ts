@@ -1,3 +1,4 @@
+import { areWebSourcesSeparateAndSafe } from "./quiz-integrity";
 import { generateText } from "ai";
 import { groq } from "@ai-sdk/groq";
 import type { ApprofondissementWebResult, WebSource } from "./types";
@@ -113,6 +114,10 @@ ${webContext}
 
 Rédige une synthèse explicative claire pour l'étudiant en t'appuyant rigoureusement sur ces sources.`,
     });
+
+    if (!areWebSourcesSeparateAndSafe(sources, synthese)) {
+      return { ok: false, concept, synthese_web: "", sources: [], error: "Les références externes n'ont pas pu être vérifiées. Réessaie plus tard." };
+    }
 
     return {
       ok: true,

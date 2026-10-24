@@ -30,6 +30,7 @@ export const WebSourceSchema = z.object({
 
 export const QuestionQcmSchema = z.object({
   id: z.string().describe("Identifiant unique de la question (ex: q1, q2)"),
+  difficulte: z.enum(["facile", "standard", "difficile"]).default("standard").describe("Difficulté relative de la question, sans introduire de notions hors cours"),
   question: z.string().describe("Énoncé précis portant sur un point factuel du cours"),
   options: z.array(z.string()).length(4).describe("Exactement 4 choix possibles (1 bonne réponse et 3 distracteurs plausibles)"),
   reponse_correcte_index: z.number().int().min(0).max(3).describe("Index de 0 à 3 de la bonne réponse"),

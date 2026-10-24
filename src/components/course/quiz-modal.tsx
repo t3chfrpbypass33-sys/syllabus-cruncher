@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Award, BookOpen, CheckCircle2, ChevronRight, ExternalLink, HelpCircle, Loader2, RotateCcw, Sparkles, X, XCircle } from "lucide-react";
-import { obtenirApprofondissementWeb, obtenirQuizSection } from "@/app/dashboard/cours/actions";
+import { enregistrerResultatQuiz, obtenirApprofondissementWeb, obtenirQuizSection } from "@/app/dashboard/cours/actions";
 import type { ApprofondissementWebResult, QuizSection } from "@/lib/ai/types";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,11 @@ export function QuizModalButton({ sectionId, sectionTitle }: { sectionId: string
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quiz, setQuiz] = useState<QuizSection | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [xpEarned, setXpEarned] = useState<number | null>(null);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [complete, setComplete] = useState(false);
@@ -30,14 +35,49 @@ export function QuizModalButton({ sectionId, sectionTitle }: { sectionId: string
       return;
     }
     setQuiz(result.quiz);
+    setSessionId(result.sessionId ?? null);
   }
 
-  function reset() {
+  async function restartQuiz() {
     setIndex(0);
     setAnswers({});
     setComplete(false);
+    setQuiz(null);
+    setSessionId(null);
+    setSaving(false);
+    setSaveError(null);
+    setSaved(false);
+    setXpEarned(null);
     setWebOpen(false);
     setWebResult(null);
+    setLoading(true);
+    setError(null);
+    const result = await obtenirQuizSection(sectionId);
+    setLoading(false);
+    if (!result.ok || !result.quiz) {
+      setError(result.error || "Le quiz n'a pas pu être généré.");
+      return;
+    }
+    setQuiz(result.quiz);
+    setSessionId(result.sessionId ?? null);
+  }
+
+
+  async function saveResult() {
+    if (!sessionId || !quiz || saving || saved) return;
+    setSaving(true);
+    setSaveError(null);
+    const result = await enregistrerResultatQuiz({
+      sessionId,
+      answers: quiz.questions.map((_, questionIndex) => answers[questionIndex] ?? -1),
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setSaveError(result.error ?? "Impossible d'enregistrer le résultat.");
+      return;
+    }
+    setSaved(true);
+    setXpEarned(result.xp_earned ?? 0);
   }
 
   async function loadWebDive() {
@@ -114,7 +154,7 @@ export function QuizModalButton({ sectionId, sectionTitle }: { sectionId: string
                 </div>
               )}
 
-              {quiz && complete && <div className="flex flex-col items-center py-9 text-center"><span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary/10 text-primary"><Award className="h-10 w-10" /></span><h3 className="mt-5 font-heading text-2xl font-bold text-on-surface">{score}/{total}</h3><p className="mt-1 text-sm text-on-surface-variant">{Math.round(score / total * 100)}% de bonnes réponses sur cette section.</p><div className="mt-6 flex gap-3"><button type="button" onClick={reset} className="flex items-center gap-2 rounded-xl border border-outline-variant/40 px-4 py-2.5 text-xs font-bold"><RotateCcw className="h-4 w-4" />Recommencer</button><button type="button" onClick={() => setOpen(false)} className="rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-on-primary">Terminer</button></div></div>}
+              {quiz && complete && <div className="flex flex-col items-center py-9 text-center"><span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary/10 text-primary"><Award className="h-10 w-10" /></span><h3 className="mt-5 font-heading text-2xl font-bold text-on-surface">{score}/{total}</h3><p className="mt-1 text-sm text-on-surface-variant">{Math.round(score / total * 100)}% de bonnes réponses sur cette section.</p>{saved ? <p className="mt-4 rounded-xl bg-primary/10 px-4 py-2 text-sm font-bold text-primary">+{xpEarned ?? 0} XP enregistrés</p> : <button type="button" onClick={saveResult} disabled={saving} className="mt-4 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-60">{saving ? "Enregistrement…" : "Enregistrer mon score"}</button>}{saveError && <p className="mt-2 text-xs text-destructive" role="alert">{saveError}</p>}<div className="mt-6 flex gap-3"><button type="button" onClick={restartQuiz} className="flex items-center gap-2 rounded-xl border border-outline-variant/40 px-4 py-2.5 text-xs font-bold"><RotateCcw className="h-4 w-4" />Recommencer</button><button type="button" onClick={() => setOpen(false)} className="rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-on-primary">Terminer</button></div></div>}
             </main>
 
             {quiz && !complete && current && <footer className="flex items-center justify-between border-t border-outline-variant/30 bg-surface-container-lowest px-5 py-3.5 sm:px-6"><span className="text-xs text-on-surface-variant">{answered ? "Réponse enregistrée" : "Choisis une réponse"}</span><button type="button" disabled={!answered} onClick={() => index + 1 < total ? (setIndex(index + 1), setWebOpen(false), setWebResult(null)) : setComplete(true)} className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-on-primary disabled:opacity-40">{index + 1 < total ? "Question suivante" : "Voir mon score"}<ChevronRight className="h-4 w-4" /></button></footer>}

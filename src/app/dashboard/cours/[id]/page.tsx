@@ -8,6 +8,7 @@ import { getCurrentProfile } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { QuizModalButton } from "@/components/course/quiz-modal";
+import { SectionQuizProgress } from "@/components/course/section-quiz-progress";
 
 export const metadata: Metadata = { title: "Détail du cours — Syllabus Cruncher" };
 
@@ -103,6 +104,23 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   ]);
   const sections = (sectionsRes.data ?? []) as SectionRow[];
   const tasks = (tasksRes.data ?? []) as TaskRow[];
+  const sectionIds = sections.map((section) => section.id);
+  const submissionsRes = sectionIds.length
+    ? await supabase.from("quiz_submissions")
+        .select("section_id, score, total, percentage, notions_a_revoir, created_at")
+        .in("section_id", sectionIds).order("created_at", { ascending: false }).limit(500)
+    : { data: [], error: null };
+  const progressBySection = new Map<string, { attempts: number; best: number; latest: number | null; history: number[]; notions: Array<{ concept: string; question: string; citation_exacte_cours: string }> }>();
+  for (const row of submissionsRes.data ?? []) {
+    const prior = progressBySection.get(row.section_id);
+    progressBySection.set(row.section_id, {
+      attempts: (prior?.attempts ?? 0) + 1,
+      best: Math.max(prior?.best ?? 0, row.percentage ?? 0),
+      latest: prior?.latest ?? row.percentage ?? null,
+      history: [...(prior?.history ?? []), row.percentage ?? 0].slice(0, 6),
+      notions: prior?.notions ?? (Array.isArray(row.notions_a_revoir) ? row.notions_a_revoir : []),
+    });
+  }
 
   const today = todayInLibreville();
   const todo = tasks.filter((t) => t.status === "todo");
@@ -210,6 +228,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                 </div>
                 {text && <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{text}</p>}
                 <div className="mt-3 flex flex-wrap gap-2"><QuizModalButton sectionId={s.id} sectionTitle={s.title} /></div>
+                {(() => { const progress = progressBySection.get(s.id); return progress ? <SectionQuizProgress attempts={progress.attempts} bestPercentage={progress.best} latestPercentage={progress.latest} scoreHistory={progress.history} notionsARevoir={progress.notions} /> : null; })()}
                 {own.length > 0 && (
                   <ul className="mt-3 flex flex-col gap-2">
                     {own.map((t) => (
