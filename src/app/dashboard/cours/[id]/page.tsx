@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { QuizModalButton } from "@/components/course/quiz-modal";
 import { SectionQuizProgress } from "@/components/course/section-quiz-progress";
+import { calculateSpacedRepetition } from "@/lib/gamification";
 
 export const metadata: Metadata = { title: "Détail du cours — Syllabus Cruncher" };
 
@@ -110,7 +111,15 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         .select("section_id, score, total, percentage, notions_a_revoir, created_at")
         .in("section_id", sectionIds).order("created_at", { ascending: false }).limit(500)
     : { data: [], error: null };
-  const progressBySection = new Map<string, { attempts: number; best: number; latest: number | null; history: number[]; notions: Array<{ concept: string; question: string; citation_exacte_cours: string }> }>();
+  const { data: migrationStatus, error: migrationStatusError } = await supabase.rpc("get_quiz_progress_status");
+  const quizPersistenceActive = !migrationStatusError && migrationStatus?.active === true && migrationStatus?.version >= 2;
+  const reminderRes = quizPersistenceActive && sectionIds.length
+    ? await supabase.from("quiz_review_items")
+        .select("section_id, concept, last_question, citation_exacte_cours, successive_successes, interval_days, due_date, mastered")
+        .in("section_id", sectionIds).order("due_date", { ascending: true })
+    : { data: [], error: null };
+
+  const progressBySection = new Map<string, { attempts: number; best: number; latest: number | null; history: number[]; notions: Array<{ concept: string; question: string; citation_exacte_cours: string }>; submissions: Array<{ percentage: number; created_at: string }> }>();
   for (const row of submissionsRes.data ?? []) {
     const prior = progressBySection.get(row.section_id);
     progressBySection.set(row.section_id, {
@@ -119,7 +128,23 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       latest: prior?.latest ?? row.percentage ?? null,
       history: [...(prior?.history ?? []), row.percentage ?? 0].slice(0, 6),
       notions: prior?.notions ?? (Array.isArray(row.notions_a_revoir) ? row.notions_a_revoir : []),
+      submissions: [...(prior?.submissions ?? []), { percentage: row.percentage ?? 0, created_at: row.created_at }],
     });
+  }
+
+  const remindersBySection = new Map<string, Array<{ concept: string; question: string; citation_exacte_cours: string; successive_successes: number; interval_days: number; due_date: string; mastered: boolean }>>();
+  for (const row of reminderRes.data ?? []) {
+    const current = remindersBySection.get(row.section_id) ?? [];
+    current.push({
+      concept: row.concept,
+      question: row.last_question,
+      citation_exacte_cours: row.citation_exacte_cours,
+      successive_successes: row.successive_successes,
+      interval_days: row.interval_days,
+      due_date: row.due_date,
+      mastered: row.mastered,
+    });
+    remindersBySection.set(row.section_id, current);
   }
 
   const today = todayInLibreville();
@@ -228,7 +253,22 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                 </div>
                 {text && <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{text}</p>}
                 <div className="mt-3 flex flex-wrap gap-2"><QuizModalButton sectionId={s.id} sectionTitle={s.title} /></div>
-                {(() => { const progress = progressBySection.get(s.id); return progress ? <SectionQuizProgress attempts={progress.attempts} bestPercentage={progress.best} latestPercentage={progress.latest} scoreHistory={progress.history} notionsARevoir={progress.notions} /> : null; })()}
+                {(() => {
+                  const progress = progressBySection.get(s.id);
+                  const migrationPending = !quizPersistenceActive || Boolean(submissionsRes.error) || Boolean(reminderRes.error);
+                  return (
+                    <SectionQuizProgress
+                      attempts={progress?.attempts ?? 0}
+                      bestPercentage={progress?.best ?? 0}
+                      latestPercentage={progress?.latest ?? null}
+                      scoreHistory={progress?.history ?? []}
+                      notionsARevoir={progress?.notions ?? []}
+                      spacedRepetition={progress ? calculateSpacedRepetition(progress.submissions, today) : undefined}
+                      reminders={remindersBySection.get(s.id) ?? []}
+                      isMigrationPending={migrationPending}
+                    />
+                  );
+                })()}
                 {own.length > 0 && (
                   <ul className="mt-3 flex flex-col gap-2">
                     {own.map((t) => (

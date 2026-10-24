@@ -49,3 +49,29 @@ test("XP tient compte du score, de la difficulté et des révisions sans pénali
 test("progression de niveau suit des seuils progressifs", () => {
   assert.deepEqual(calculateXpLevel(150), { level: 2, currentLevelXp: 50, nextLevelThreshold: 200, percentage: 25 });
 });
+
+import { calculateSpacedRepetition, capSectionDailyXp, isReminderDue } from "../src/lib/gamification.ts";
+
+test("révision espacée : échec à J+1, puis intervalles 3, 7, 14 et maîtrise à 30 jours", () => {
+  const status = calculateSpacedRepetition([
+    { percentage: 40, created_at: "2026-10-01T08:00:00Z" },
+  ], "2026-10-02");
+  assert.equal(status.intervalDays, 1);
+  assert.equal(status.dueDate, "2026-10-02");
+  assert.equal(status.isDue, true);
+  assert.equal(calculateSpacedRepetition([{ percentage: 85, created_at: "2026-10-01T08:00:00Z" }], "2026-10-02").intervalDays, 3);
+  assert.equal(calculateSpacedRepetition([{ percentage: 85, created_at: "2026-10-01T08:00:00Z" }, { percentage: 90, created_at: "2026-10-02T08:00:00Z" }], "2026-10-03").intervalDays, 7);
+  const mastered = calculateSpacedRepetition([1, 2, 3, 4].map((day) => ({ percentage: 90, created_at: `2026-10-0${day}T08:00:00Z` })), "2026-10-10");
+  assert.equal(mastered.isMastered, true);
+  assert.equal(mastered.intervalDays, 30);
+});
+
+test("plafond XP de section limite les nouveaux gains sans jamais retirer de XP", () => {
+  assert.equal(capSectionDailyXp(40, 0), 40);
+  assert.equal(capSectionDailyXp(40, 80), 20);
+  assert.equal(capSectionDailyXp(40, 100), 0);
+  assert.equal(capSectionDailyXp(40, 120), 0);
+  assert.equal(capSectionDailyXp(-10, 0), 0);
+  assert.equal(isReminderDue("2026-10-20", "2026-10-21"), true);
+  assert.equal(isReminderDue("2026-10-22", "2026-10-21"), false);
+});
