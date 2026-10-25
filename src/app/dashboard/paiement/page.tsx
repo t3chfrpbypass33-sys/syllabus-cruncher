@@ -12,7 +12,9 @@ interface PageProps {
 
 export default async function PaiementPage({ searchParams }: PageProps) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) {
     redirect("/connexion?next=/dashboard/paiement");
@@ -22,18 +24,21 @@ export default async function PaiementPage({ searchParams }: PageProps) {
   const planId: PaidPlanId = params.plan === "premium" ? "premium" : "pro";
   const billing: Billing = params.billing === "annual" ? "annual" : "monthly";
 
-  // Récupérer les tarifs personnalisés si configurés en base
-  let customPrices: Record<string, { monthly: number; annual: number }> | undefined = undefined;
-  const { data: configs } = await supabase.from("plans_config").select("*");
-  if (configs && configs.length > 0) {
-    customPrices = configs.reduce<Record<string, { monthly: number; annual: number }>>((acc, c) => {
-      acc[c.plan_id] = {
-        monthly: c.price_monthly,
-        annual: c.price_annual,
-      };
-      return acc;
-    }, {});
-  }
+  // Récupérer les tarifs personnalisés réels depuis plans_config
+  const { data: dbPlans } = await supabase.from("plans_config").select("id, price");
+  const proMonthly = dbPlans?.find((p) => p.id === "pro")?.price ?? 2500;
+  const premiumMonthly = dbPlans?.find((p) => p.id === "premium")?.price ?? 5000;
+
+  const customPrices = {
+    pro: {
+      monthly: Number(proMonthly),
+      annual: Math.round(Number(proMonthly) * 12 * 0.8),
+    },
+    premium: {
+      monthly: Number(premiumMonthly),
+      annual: Math.round(Number(premiumMonthly) * 12 * 0.8),
+    },
+  };
 
   return (
     <CheckoutView

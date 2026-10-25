@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BookOpen, Check } from "lucide-react";
+import { BookOpen, Check, FileText, HelpCircle, RotateCcw } from "lucide-react";
 import { setTaskStatus } from "@/app/dashboard/actions";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,8 @@ export type TodayTask = {
   late: boolean;
   done: boolean;
   kind: "read" | "summary" | "review" | null;
+  syllabusId?: string;
+  sectionId?: string | null;
 };
 
 export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
@@ -89,8 +91,15 @@ export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
                 <div className="mt-0.5 flex items-center gap-2 text-[11px] font-bold tracking-wider">
                   <span className="text-on-surface-variant">⏱️ {t.minutes} min</span>
                   <span className={t.late ? "text-secondary" : "text-on-surface-variant"}>{t.label}</span>
+                  {t.kind && (
+                    <span className="rounded-md bg-surface-container px-1.5 py-0.2 text-[10px] text-on-surface-variant">
+                      {t.kind === "read" ? "Lecture" : t.kind === "summary" ? "Fiche" : "Révision"}
+                    </span>
+                  )}
                 </div>
               </div>
+
+              {/* Actions interactives par type de tâche */}
               {t.kind === "read" && (
                 <Link
                   href={`/dashboard/session/${t.id}`}
@@ -102,6 +111,45 @@ export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
                   <BookOpen className="h-4 w-4" />
                   {isDone ? "Relire" : "Lire"}
                 </Link>
+              )}
+
+              {t.kind === "summary" && (
+                <Link
+                  href={`/dashboard/session/${t.id}`}
+                  className={cn(
+                    "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
+                    isDone ? "bg-surface-container-high text-primary" : "bg-secondary text-on-secondary"
+                  )}
+                >
+                  <FileText className="h-4 w-4" />
+                  {isDone ? "Revoir fiche" : "Fiche"}
+                </Link>
+              )}
+
+              {t.kind === "review" && (
+                t.syllabusId && t.sectionId ? (
+                  <Link
+                    href={`/dashboard/cours/${t.syllabusId}?section=${t.sectionId}&quiz=1#section-${t.sectionId}`}
+                    className={cn(
+                      "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
+                      isDone ? "bg-surface-container-high text-primary" : "bg-primary-fixed text-on-primary-fixed-variant"
+                    )}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                    {isDone ? "Refaire quiz" : "Quiz"}
+                  </Link>
+                ) : t.syllabusId ? (
+                  <Link
+                    href={`/dashboard/cours/${t.syllabusId}#sections`}
+                    className={cn(
+                      "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
+                      isDone ? "bg-surface-container-high text-primary" : "bg-surface-container text-on-surface"
+                    )}
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Réviser
+                  </Link>
+                ) : null
               )}
             </li>
           );

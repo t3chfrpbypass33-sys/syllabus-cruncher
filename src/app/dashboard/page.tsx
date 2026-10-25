@@ -23,6 +23,7 @@ import {
 import { SyllabusCard } from "@/components/dashboard/syllabus-card";
 import { XpProgressionCard } from "@/components/dashboard/xp-progression-card";
 import { TodayTasks, type TodayTask } from "@/components/dashboard/today-tasks";
+import { ReviewRemindersCard, type ReviewItemWithContext } from "@/components/dashboard/review-reminders-card";
 import { WeekSummary } from "@/components/dashboard/week-summary";
 import { UpgradeButton } from "@/components/upgrade-modal";
 import { whatsappLink } from "@/lib/config";
@@ -134,16 +135,16 @@ export default async function DashboardPage({
     .order("created_at", { ascending: false });
   const syllabi = (syllabiData ?? []) as { id: string; title: string; exam_date: string | null }[];
 
-  let tasks: TaskLite[] = [];
+  let tasks: (TaskLite & { section_id?: string | null })[] = [];
   if (syllabi.length) {
     const { data } = await supabase
       .from("tasks")
-      .select("id, syllabus_id, title, scheduled_date, duration_min, status, order_index, kind")
+      .select("id, syllabus_id, section_id, title, scheduled_date, duration_min, status, order_index, kind")
       .in(
         "syllabus_id",
         syllabi.map((s) => s.id)
       );
-    tasks = (data ?? []) as TaskLite[];
+    tasks = (data ?? []) as (TaskLite & { section_id?: string | null })[];
   }
 
   const { data: completionData } = await supabase
@@ -176,6 +177,8 @@ export default async function DashboardPage({
     late: t.scheduled_date < today,
     done: t.status === "completed",
     kind: t.kind,
+    syllabusId: t.syllabus_id,
+    sectionId: t.section_id,
   }));
   const pendingToday = todays.filter((t) => t.status === "todo");
   const goalDone = todays.length - pendingToday.length;
@@ -215,7 +218,82 @@ export default async function DashboardPage({
   }
   if (overdue.length > 0) subtitle += ` · ${overdue.length} en retard`;
 
-  const proPrice = getPlan("pro").price;
+  // Lecture des prix réels modifiés par l'administrateur
+  const { data: dbPlans } = await supabase.from("plans_config").select("id, price");
+  const proPrice = dbPlans?.find((p) => p.id === "pro")?.price ?? getPlan("pro").price;
+
+  // Rappels de révision espacée
+  let reviewItems: ReviewItemWithContext[] = [];
+  try {
+    const { data: rawReviewItems } = await supabase
+      .from("quiz_review_items")
+      .select(`
+        id,
+        section_id,
+        concept,
+        last_question,
+        citation_exacte_cours,
+        due_date,
+        interval_days,
+        successive_successes,
+        sections (
+          id,
+          title,
+          syllabus_id,
+          syllabi (
+            id,
+            title
+          )
+        )
+      `)
+      .eq("mastered", false)
+      .lte("due_date", addDays(today, 7))
+      .order("due_date", { ascending: true });
+
+    type JoinedReviewRow = {
+      id: string;
+      section_id: string;
+      concept: string;
+      last_question: string;
+      citation_exacte_cours: string;
+      due_date: string;
+      interval_days: number;
+      successive_successes: number;
+      sections?: {
+        id: string;
+        title: string;
+        syllabi?: {
+          id: string;
+          title: string;
+        } | null;
+      } | null;
+    };
+
+    if (rawReviewItems) {
+      const rows = rawReviewItems as unknown as JoinedReviewRow[];
+      reviewItems = rows
+        .filter((r) => r.sections && r.sections.syllabi)
+        .map((r) => {
+          const sec = r.sections!;
+          const syl = sec.syllabi!;
+          return {
+            id: r.id,
+            section_id: r.section_id,
+            concept: r.concept,
+            last_question: r.last_question,
+            citation_exacte_cours: r.citation_exacte_cours,
+            due_date: r.due_date,
+            interval_days: r.interval_days,
+            successive_successes: r.successive_successes,
+            sectionTitle: sec.title,
+            syllabusId: syl.id,
+            courseTitle: syl.title,
+          };
+        });
+    }
+  } catch (err) {
+    console.error("Dashboard review items fetch error", err);
+  }
 
   return (
     <>
@@ -328,6 +406,11 @@ export default async function DashboardPage({
 
           {todayTasks.length > 0 && <TodayTasks tasks={todayTasks} />}
 
+          {/* Rappels de révision espacée */}
+          {cards.length > 0 && (
+            <ReviewRemindersCard items={reviewItems} today={today} />
+          )}
+
           {upcoming && upcoming.daysLeft !== null && (
             <section className="relative overflow-hidden rounded-3xl bg-surface-container-lowest p-4 shadow-md ring-1 ring-outline-variant/30 md:p-6">
               <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-secondary-container/10 blur-2xl" />
@@ -409,7 +492,7 @@ export default async function DashboardPage({
           )}
 
           {cards.length > 0 && (
-            <section className="flex flex-col gap-3">
+            <section id="syllabus-list" className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h2 className="font-heading text-xl font-semibold tracking-tight">Mes syllabus actifs</h2>

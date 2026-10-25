@@ -141,7 +141,10 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
     if (!canContinue) return;
     if (step === 0 && !titleTouched) {
       const heading = blocks?.find((b) => b.type === "heading")?.text;
-      setTitle(heading || guessTitle(text));
+      const guessed = heading
+        ? (heading.length > 80 ? `${heading.slice(0, 79)}…` : heading)
+        : guessTitle(text);
+      setTitle(guessed);
     }
     setStep((s) => Math.min(STEPS - 1, s + 1));
   }
@@ -691,19 +694,16 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
 
         <footer className="pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5">
           {error && (
-            <div role="alert" className="mb-3 rounded-xl bg-error-container px-3 py-2 text-sm text-destructive">
-              {error}
+            <div role="alert" className="mb-3 flex flex-col gap-1.5 rounded-2xl bg-error-container p-3.5 text-sm text-destructive">
+              <span className="font-semibold">{error}</span>
               {quotaHit && (
-                <>
-                  {" "}
-                  <Link
-                    href="/dashboard/offres"
-                    target="_blank"
-                    className="font-semibold underline underline-offset-2"
-                  >
-                    Voir les offres
-                  </Link>
-                </>
+                <Link
+                  href="/dashboard/offres"
+                  target="_blank"
+                  className="inline-flex w-fit items-center gap-1 font-bold text-primary underline underline-offset-2 hover:opacity-90"
+                >
+                  Voir les offres d&apos;abonnement →
+                </Link>
               )}
             </div>
           )}

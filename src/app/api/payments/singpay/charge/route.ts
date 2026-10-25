@@ -100,15 +100,24 @@ export async function POST(request: Request) {
     const basePlan = getPlan(planId);
     let expectedPrice = priceFor(basePlan, billing).total;
 
+    // Lecture du prix dynamique (supporte id/price ainsi que plan_id/price_monthly)
     const { data: config } = await admin
       .from("plans_config")
       .select("*")
-      .eq("plan_id", planId)
+      .or(`id.eq.${planId},plan_id.eq.${planId}`)
       .maybeSingle();
 
     if (config) {
-      expectedPrice =
-        billing === "annual" ? config.price_annual : config.price_monthly;
+      if (typeof config.price === "number") {
+        expectedPrice =
+          billing === "annual"
+            ? Math.round(config.price * 12 * 0.8)
+            : config.price;
+      } else if (billing === "annual" && typeof config.price_annual === "number") {
+        expectedPrice = config.price_annual;
+      } else if (typeof config.price_monthly === "number") {
+        expectedPrice = config.price_monthly;
+      }
     }
 
     // 2. Vérification stricte du code promo

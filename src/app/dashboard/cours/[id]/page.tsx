@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, BookOpen, CalendarDays, Check, Info } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, Check, FileText, Info, RotateCcw } from "lucide-react";
 import { diffDays, formatMinutes, formatShortDate, todayInLibreville } from "@/lib/dates";
 import { countWords } from "@/lib/reading";
 import { getCurrentProfile } from "@/lib/supabase/profile";
@@ -77,6 +77,36 @@ function TaskLine({ task, today }: { task: TaskRow; today: string }) {
           <BookOpen className="h-4 w-4" />
           {done ? "Relire" : "Lire"}
         </Link>
+      )}
+
+      {task.kind === "summary" && (
+        <Link
+          href={`/dashboard/session/${task.id}`}
+          className={cn(
+            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
+            done ? "bg-surface-container-high text-primary" : "bg-secondary text-on-secondary"
+          )}
+        >
+          <FileText className="h-4 w-4" />
+          {done ? "Revoir fiche" : "Fiche"}
+        </Link>
+      )}
+
+      {task.kind === "review" && (
+        task.section_id ? (
+          <QuizModalButton
+            sectionId={task.section_id}
+            sectionTitle={`Révision${part ? ` · ${kind}${part}` : ""}`}
+          />
+        ) : (
+          <a
+            href="#sections"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-surface-container px-3 text-xs font-bold text-on-surface shadow-sm transition-colors hover:bg-surface-container-high"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Réviser le cours
+          </a>
+        )
       )}
     </li>
   );
@@ -238,7 +268,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             return (
               <article
                 key={s.id}
-                className="rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-5"
+                id={`section-${s.id}`}
+                className="rounded-3xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-outline-variant/30 md:p-5 scroll-mt-20"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
