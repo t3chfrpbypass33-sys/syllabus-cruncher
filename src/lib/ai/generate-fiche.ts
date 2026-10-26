@@ -1,4 +1,4 @@
-import { generateObject } from "ai";
+import { generateText, Output } from "ai";
 import { groq } from "@ai-sdk/groq";
 import { FicheRevisionSchema, type FicheRevision } from "./types";
 
@@ -21,9 +21,9 @@ export async function genererFicheDeRevision(params: {
     throw new Error("Le contenu de la section est trop court pour générer une fiche.");
   }
 
-  const { object } = await generateObject({
+  const { output } = await generateText({
     model: groq("openai/gpt-oss-120b"), // Modèle gratuit actif sur Groq
-    schema: FicheRevisionSchema,
+    output: Output.object({ schema: FicheRevisionSchema }),
     temperature: 0,
     system: SYSTEM_PROMPT,
     prompt: `EXTRAIT DU COURS :
@@ -37,5 +37,6 @@ ${sectionContenu}
 Extrais la fiche de révision stricte en respectant scrupuleusement les règles.`,
   });
 
-  return object;
+  if (!output) throw new Error("La génération structurée est vide.");
+  return output;
 }

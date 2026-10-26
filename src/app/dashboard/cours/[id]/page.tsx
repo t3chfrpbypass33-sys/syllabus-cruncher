@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, BookOpen, CalendarDays, Check, FileText, Info, RotateCcw } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, Check, Info, RotateCcw } from "lucide-react";
 import { diffDays, formatMinutes, formatShortDate, todayInLibreville } from "@/lib/dates";
 import { countWords } from "@/lib/reading";
 import { getCurrentProfile } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { QuizModalButton } from "@/components/course/quiz-modal";
+import { FicheModalButton } from "@/components/course/fiche-modal";
 import { SectionQuizProgress } from "@/components/course/section-quiz-progress";
 import { calculateSpacedRepetition } from "@/lib/gamification";
 
@@ -17,6 +18,7 @@ type SectionRow = { id: string; position: number; title: string; content: string
 type TaskRow = {
   id: string;
   section_id: string | null;
+  title: string;
   kind: "read" | "summary" | "review" | null;
   part: number | null;
   parts: number | null;
@@ -79,17 +81,8 @@ function TaskLine({ task, today }: { task: TaskRow; today: string }) {
         </Link>
       )}
 
-      {task.kind === "summary" && (
-        <Link
-          href={`/dashboard/session/${task.id}`}
-          className={cn(
-            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
-            done ? "bg-surface-container-high text-primary" : "bg-secondary text-on-secondary"
-          )}
-        >
-          <FileText className="h-4 w-4" />
-          {done ? "Revoir fiche" : "Fiche"}
-        </Link>
+      {task.kind === "summary" && task.section_id && (
+        <FicheModalButton sectionId={task.section_id} sectionTitle={task.title} />
       )}
 
       {task.kind === "review" && (
@@ -129,7 +122,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
     supabase.from("sections").select("id, position, title, content").eq("syllabus_id", id).order("position"),
     supabase
       .from("tasks")
-      .select("id, section_id, kind, part, parts, scheduled_date, duration_min, status, order_index")
+      .select("id, section_id, title, kind, part, parts, scheduled_date, duration_min, status, order_index")
       .eq("syllabus_id", id)
       .order("order_index"),
   ]);
@@ -257,7 +250,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
       ) : (
-        <section className="flex flex-col gap-3" aria-label="Sections du cours">
+        <section id="sections" className="flex flex-col gap-3 scroll-mt-20" aria-label="Sections du cours">
           <h2 className="font-heading text-xl font-semibold tracking-tight">
             Sections <span className="text-on-surface-variant">({sections.length})</span>
           </h2>
@@ -283,7 +276,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                   </span>
                 </div>
                 {text && <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{text}</p>}
-                <div className="mt-3 flex flex-wrap gap-2"><QuizModalButton sectionId={s.id} sectionTitle={s.title} /></div>
+                <div className="mt-3 flex flex-wrap gap-2"><QuizModalButton sectionId={s.id} sectionTitle={s.title} /><FicheModalButton sectionId={s.id} sectionTitle={s.title} /></div>
                 {(() => {
                   const progress = progressBySection.get(s.id);
                   const migrationPending = !quizPersistenceActive || Boolean(submissionsRes.error) || Boolean(reminderRes.error);

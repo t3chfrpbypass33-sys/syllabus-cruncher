@@ -1,4 +1,4 @@
-const SINGPAY_BASE_URL = "https://gateway.singpay.ga/v1/";
+const SINGPAY_BASE_URL = process.env.SINGPAY_BASE_URL || "https://gateway.singpay.ga/v1/";
 const TERMINAL_FAILURES = new Set([
   "passworderror",
   "balanceerror",

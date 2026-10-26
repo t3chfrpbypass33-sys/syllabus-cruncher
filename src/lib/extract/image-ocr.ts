@@ -13,8 +13,6 @@ export async function analyserImageCours(
   buffer: Buffer,
   mimeType: string
 ): Promise<OcrResult> {
-  const base64Data = buffer.toString("base64");
-
   const prompt = `Tu es un expert en OCR universitaire, scientifique et médical.
 Transcris intégralement le contenu visible sur cette image de cours sans rien inventer.
 
@@ -45,8 +43,9 @@ Règles impératives :
         content: [
           { type: "text", text: prompt },
           {
-            type: "image",
-            image: `data:${mimeType};base64,${base64Data}`,
+            type: "file",
+            data: buffer,
+            mediaType: mimeType,
           },
         ],
       },

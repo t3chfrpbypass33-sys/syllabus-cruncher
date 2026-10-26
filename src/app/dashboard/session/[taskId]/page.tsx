@@ -27,7 +27,13 @@ export default async function SessionPage({ params }: { params: Promise<{ taskId
     .eq("id", taskId)
     .maybeSingle();
 
-  if (!task || task.kind !== "read" || !task.section_id) notFound();
+  if (!task) notFound();
+  if (task.kind !== "read") {
+    redirect(task.section_id
+      ? `/dashboard/cours/${task.syllabus_id}#section-${task.section_id}`
+      : `/dashboard/cours/${task.syllabus_id}#sections`);
+  }
+  if (!task.section_id) notFound();
 
   const [syllabusRes, sectionRes, siblingsRes] = await Promise.all([
     supabase.from("syllabi").select("title").eq("id", task.syllabus_id).maybeSingle(),

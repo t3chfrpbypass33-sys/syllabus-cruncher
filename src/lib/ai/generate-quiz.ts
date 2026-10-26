@@ -1,4 +1,4 @@
-import { generateObject } from "ai";
+import { generateText, Output } from "ai";
 import { groq } from "@ai-sdk/groq";
 import { QuizSectionSchema, type QuizSection } from "./types";
 
@@ -31,9 +31,9 @@ export async function genererQuizSection(params: {
     throw new Error("Le contenu de la section est trop court pour générer un quiz d'entraînement.");
   }
 
-  const { object } = await generateObject({
+  const { output } = await generateText({
     model: groq("openai/gpt-oss-120b"),
-    schema: QuizSectionSchema,
+    output: Output.object({ schema: QuizSectionSchema }),
     temperature: 0.1,
     system: QUIZ_SYSTEM_PROMPT,
     prompt: `EXTRAIT DU COURS :
@@ -47,5 +47,6 @@ ${sectionContenu}
 Génère le Quiz d'entraînement QCM complet (5 à 10 questions) strictement fondé sur ce texte, avec pour chaque question sa citation exacte du cours et son approfondissement vérifiable.`,
   });
 
-  return object;
+  if (!output) throw new Error("La génération structurée est vide.");
+  return output;
 }

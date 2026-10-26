@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BookOpen, Check, FileText, HelpCircle, RotateCcw } from "lucide-react";
+import { BookOpen, Check, HelpCircle, RotateCcw } from "lucide-react";
 import { setTaskStatus } from "@/app/dashboard/actions";
+import { FicheModalButton } from "@/components/course/fiche-modal";
 import { cn } from "@/lib/utils";
 
 export type TodayTask = {
@@ -113,17 +114,8 @@ export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
                 </Link>
               )}
 
-              {t.kind === "summary" && (
-                <Link
-                  href={`/dashboard/session/${t.id}`}
-                  className={cn(
-                    "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
-                    isDone ? "bg-surface-container-high text-primary" : "bg-secondary text-on-secondary"
-                  )}
-                >
-                  <FileText className="h-4 w-4" />
-                  {isDone ? "Revoir fiche" : "Fiche"}
-                </Link>
+              {t.kind === "summary" && t.sectionId && (
+                <FicheModalButton sectionId={t.sectionId} sectionTitle={t.title} />
               )}
 
               {t.kind === "review" && (

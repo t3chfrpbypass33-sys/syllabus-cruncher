@@ -208,6 +208,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
         setText((prev) =>
           (prev ? `${prev}\n\n${data.text}` : data.text).slice(0, MAX_CHARS)
         );
+        setTab("text");
       }
     } catch (err) {
       setError(

@@ -40,7 +40,10 @@ export async function parsePdfWith(pdfjs: PdfJs, buffer: ArrayBuffer): Promise<{
   }
 
   const all = pages.flat();
-  if (!all.length) throw new ExtractError("Ce PDF ne contient pas de texte (document scanné ?).");
+  const pagesWithoutText = pages.filter((page) => page.length === 0).length;
+  if (!all.length || pagesWithoutText > 0) {
+    throw new ExtractError("Ce PDF contient des pages scannées sans texte sélectionnable.");
+  }
 
   // Détection des en-têtes / pieds de page répétitifs (présents sur >= 60% des pages)
   const freq = new Map<string, number>();
