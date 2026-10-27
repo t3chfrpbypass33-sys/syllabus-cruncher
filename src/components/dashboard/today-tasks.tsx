@@ -115,7 +115,7 @@ export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
               )}
 
               {t.kind === "summary" && t.sectionId && (
-                <FicheModalButton sectionId={t.sectionId} sectionTitle={t.title} />
+                <FicheModalButton sectionId={t.sectionId} sectionTitle={t.title} taskId={t.id} isDone={isDone} onDoneChange={(doneVal) => { if (doneVal) setDone((prev) => new Set([...prev, t.id])); }} />
               )}
 
               {t.kind === "review" && (

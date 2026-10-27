@@ -50,7 +50,7 @@ export default async function PlanningPage() {
 
   const { data: taskData } = await supabase
     .from("tasks")
-    .select("id, syllabus_id, title, scheduled_date, duration_min, status, order_index, kind")
+    .select("id, syllabus_id, section_id, title, scheduled_date, duration_min, status, order_index, kind")
     .in(
       "syllabus_id",
       syllabi.map((s) => s.id)
@@ -59,6 +59,7 @@ export default async function PlanningPage() {
   const tasks: PlanTask[] = (taskData ?? []).map((t: {
     id: string;
     syllabus_id: string;
+    section_id: string | null;
     title: string;
     scheduled_date: string;
     duration_min: number;
@@ -68,6 +69,7 @@ export default async function PlanningPage() {
   }) => ({
     id: t.id as string,
     syllabusId: t.syllabus_id as string,
+    sectionId: (t.section_id ?? null) as string | null,
     title: t.title as string,
     date: t.scheduled_date as string,
     minutes: t.duration_min as number,

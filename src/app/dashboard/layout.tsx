@@ -20,7 +20,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         plan={profile.effectiveTier}
         isAdmin={profile.isAdmin}
       />
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-28 pt-20 md:gap-6 md:px-6 md:pt-24 lg:pb-12">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-16 sm:pt-20 md:gap-6 md:px-6 md:pt-24 lg:pb-12">
         {children}
       </main>
 

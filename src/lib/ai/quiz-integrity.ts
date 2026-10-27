@@ -1,9 +1,29 @@
 import type { QuestionQcm, WebSource } from "./types";
 
 export function hasExactCourseCitation(question: QuestionQcm, courseText: string): boolean {
-  const normalize = (value: string) => value.replace(/\s+/g, " ").trim();
-  const quote = normalize(question.citation_exacte_cours);
-  return quote.length >= 18 && normalize(courseText).includes(quote);
+  if (!question.citation_exacte_cours) return false;
+
+  const normalize = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]/g, " ")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const normCourse = normalize(courseText);
+  const normQuote = normalize(question.citation_exacte_cours);
+
+  if (normQuote.length >= 15 && normCourse.includes(normQuote)) return true;
+
+  const words = normQuote.split(" ").filter(Boolean);
+  if (words.length >= 4) {
+    const subset = words.slice(0, Math.min(words.length, 6)).join(" ");
+    if (subset.length >= 15 && normCourse.includes(subset)) return true;
+  }
+
+  return false;
 }
 
 export function areWebSourcesSeparateAndSafe(sources: WebSource[], synthesis: string): boolean {

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, TriangleAlert, Zap } from "lucide-react";
 import Link from "next/link";
 import { setTaskStatus } from "@/app/dashboard/actions";
+import { FicheModalButton } from "@/components/course/fiche-modal";
+import { QuizModalButton } from "@/components/course/quiz-modal";
 import { UpgradeModal } from "@/components/upgrade-modal";
 import { addDays, diffDays, formatMinutes } from "@/lib/dates";
 import type { PlanId } from "@/lib/plans";
@@ -13,6 +15,7 @@ export type PlanSyllabus = { id: string; title: string; examDate: string | null 
 export type PlanTask = {
   id: string;
   syllabusId: string;
+  sectionId?: string | null;
   title: string;
   date: string; // YYYY-MM-DD
   minutes: number;
@@ -335,6 +338,7 @@ export function PlanningView({
               done={done.has(t.id)}
               late
               onToggle={() => toggle(t.id)}
+              onActionComplete={() => setDone((prev) => new Set([...prev, t.id]))}
             />
           ))}
         </div>
@@ -357,6 +361,7 @@ export function PlanningView({
               done={done.has(t.id)}
               late={false}
               onToggle={() => toggle(t.id)}
+              onActionComplete={() => setDone((prev) => new Set([...prev, t.id]))}
             />
           ))}
         </div>
@@ -423,6 +428,7 @@ function TaskRow({
   done,
   late,
   onToggle,
+  onActionComplete,
 }: {
   task: PlanTask;
   course: string | null;
@@ -430,21 +436,23 @@ function TaskRow({
   done: boolean;
   late: boolean;
   onToggle: () => void;
+  onActionComplete: () => void;
 }) {
   const { kind, label } = parseTitle(task.title);
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-xl p-3.5 shadow-sm transition-all",
+        "flex items-start gap-2.5 sm:gap-3 rounded-xl p-3 sm:p-3.5 shadow-sm transition-all",
         done ? "bg-surface-container-low opacity-80" : late ? "bg-secondary-fixed/50" : "bg-surface-container-lowest"
       )}
     >
       <button
+        type="button"
         onClick={onToggle}
         aria-pressed={done}
         aria-label={done ? "Marquer comme à faire" : "Marquer comme terminée"}
         className={cn(
-          "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors",
+          "mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors",
           done
             ? "bg-tertiary-container text-white"
             : "bg-surface-container-highest text-transparent hover:text-on-surface-variant"
@@ -452,40 +460,81 @@ function TaskRow({
       >
         <Check className="h-4 w-4" strokeWidth={3} />
       </button>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-1 flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-col pr-1">
+        <div className="mb-1 flex flex-wrap items-center gap-1.5 sm:gap-2">
           {done ? (
-            <span className="rounded-full bg-tertiary-fixed px-2 py-0.5 text-[11px] font-bold text-on-tertiary-fixed">
+            <span className="rounded-full bg-tertiary-fixed px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-on-tertiary-fixed">
               Terminé ✓
             </span>
           ) : (
             kind && (
-              <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-[11px] font-bold text-on-primary-fixed">
+              <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-on-primary-fixed">
                 {kind}
               </span>
             )
           )}
-          <span className="text-[11px] font-bold text-on-surface-variant">⏱️ {task.minutes} min</span>
-          {info && <span className="text-[11px] font-bold text-secondary">{info}</span>}
+          <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant">⏱️ {task.minutes} min</span>
+          {info && <span className="text-[10px] sm:text-[11px] font-bold text-secondary">{info}</span>}
         </div>
-        <span className={cn("text-sm font-semibold", done && "text-on-surface-variant line-through")}>
+        <span className={cn("text-xs sm:text-sm font-semibold break-words", done && "text-on-surface-variant line-through")}>
           {label}
         </span>
-        {course && <span className="mt-0.5 text-xs text-on-surface-variant">{course}</span>}
+        {course && <span className="mt-0.5 text-[11px] sm:text-xs text-on-surface-variant truncate">{course}</span>}
       </div>
-      {task.kind === "read" && (
-        <Link
-          href={`/dashboard/session/${task.id}`}
-          aria-label={done ? "Relire cette section" : "Ouvrir la session de lecture"}
-          className={cn(
-            "flex h-9 shrink-0 items-center gap-1.5 self-center rounded-lg px-3 text-xs font-bold shadow-sm active:scale-95",
-            done ? "bg-surface-container-high text-primary" : "bg-primary text-on-primary"
-          )}
-        >
-          <BookOpen className="h-4 w-4" />
-          {done ? "Relire" : "Lire"}
-        </Link>
-      )}
+
+      <div className="shrink-0 self-center">
+        {task.kind === "read" && (
+          <Link
+            href={`/dashboard/session/${task.id}`}
+            aria-label={done ? "Relire cette section" : "Ouvrir la session de lecture"}
+            className={cn(
+              "flex h-8 sm:h-9 items-center gap-1.5 rounded-lg px-2.5 sm:px-3 text-xs font-bold shadow-sm active:scale-95",
+              done ? "bg-surface-container-high text-primary" : "bg-primary text-on-primary"
+            )}
+          >
+            <BookOpen className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            {done ? "Relire" : "Lire"}
+          </Link>
+        )}
+
+        {task.kind === "summary" && (
+          task.sectionId ? (
+            <FicheModalButton
+              sectionId={task.sectionId}
+              sectionTitle={label}
+              taskId={task.id}
+              isDone={done}
+              onDoneChange={(isDone) => { if (isDone) onActionComplete(); }}
+            />
+          ) : (
+            <Link
+              href={`/dashboard/cours/${task.syllabusId}`}
+              className="flex h-8 sm:h-9 items-center gap-1 rounded-lg bg-surface-container px-2.5 sm:px-3 text-xs font-bold text-on-surface shadow-sm"
+            >
+              Fiche
+            </Link>
+          )
+        )}
+
+        {task.kind === "review" && (
+          task.sectionId ? (
+            <QuizModalButton
+              sectionId={task.sectionId}
+              sectionTitle={label}
+              taskId={task.id}
+              isDone={done}
+              onDoneChange={(isDone) => { if (isDone) onActionComplete(); }}
+            />
+          ) : (
+            <Link
+              href={`/dashboard/cours/${task.syllabusId}`}
+              className="flex h-8 sm:h-9 items-center gap-1 rounded-lg bg-surface-container px-2.5 sm:px-3 text-xs font-bold text-on-surface shadow-sm"
+            >
+              Réviser
+            </Link>
+          )
+        )}
+      </div>
     </div>
   );
 }

@@ -181,7 +181,7 @@ export function SessionView(p: Props) {
             <span className="truncate text-[11px] font-bold uppercase tracking-wider text-primary">
               Session d&apos;étude • Tâche {p.position}/{p.count}
             </span>
-            <h1 className="truncate font-heading text-lg font-semibold leading-tight">{p.courseTitle}</h1>
+            <h1 className="truncate font-heading text-base sm:text-lg font-semibold leading-tight">{p.courseTitle}</h1>
           </div>
           <button
             onClick={close}
@@ -247,7 +247,7 @@ export function SessionView(p: Props) {
         </div>
 
         {/* Contenu */}
-        <article className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pb-8 pt-2">
+        <article className="mx-auto flex max-w-2xl flex-col gap-4 px-3 sm:px-4 pb-8 pt-2 break-words max-w-full">
           <header className="flex flex-col gap-1">
             <div className="flex items-center gap-1.5 text-primary">
               <BookOpen className="h-4 w-4 shrink-0" />
@@ -255,7 +255,7 @@ export function SessionView(p: Props) {
                 Lecture{p.parts ? ` • Partie ${p.part}/${p.parts}` : ""}
               </span>
             </div>
-            <h2 className="font-heading text-2xl font-semibold leading-tight tracking-tight">
+            <h2 className="font-heading text-xl sm:text-2xl font-semibold leading-tight tracking-tight break-words">
               {p.sectionTitle}
             </h2>
           </header>

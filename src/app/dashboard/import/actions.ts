@@ -140,7 +140,8 @@ export async function createSyllabus(input: Input): Promise<CreateSyllabusResult
     if (syllabus?.id) {
       await supabase.from("syllabi").delete().eq("id", syllabus.id);
     }
-    return { ok: false, error: "Création du planning impossible. Réessaie." };
+    const msg = (err as { message?: string })?.message;
+    return { ok: false, error: msg ? `Création impossible : ${msg}` : "Création du planning impossible. Réessaie." };
   };
 
   const { data: sectionRows, error: sectionError } = await supabase

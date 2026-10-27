@@ -82,7 +82,12 @@ function TaskLine({ task, today }: { task: TaskRow; today: string }) {
       )}
 
       {task.kind === "summary" && task.section_id && (
-        <FicheModalButton sectionId={task.section_id} sectionTitle={task.title} />
+        <FicheModalButton
+          sectionId={task.section_id}
+          sectionTitle={task.title}
+          taskId={task.id}
+          isDone={task.status === "completed"}
+        />
       )}
 
       {task.kind === "review" && (
@@ -90,6 +95,8 @@ function TaskLine({ task, today }: { task: TaskRow; today: string }) {
           <QuizModalButton
             sectionId={task.section_id}
             sectionTitle={`Révision${part ? ` · ${kind}${part}` : ""}`}
+            taskId={task.id}
+            isDone={task.status === "completed"}
           />
         ) : (
           <a
@@ -276,7 +283,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                   </span>
                 </div>
                 {text && <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{text}</p>}
-                <div className="mt-3 flex flex-wrap gap-2"><QuizModalButton sectionId={s.id} sectionTitle={s.title} /><FicheModalButton sectionId={s.id} sectionTitle={s.title} /></div>
+                <div className="mt-3 flex flex-wrap gap-2"><QuizModalButton sectionId={s.id} sectionTitle={s.title} /></div>
                 {(() => {
                   const progress = progressBySection.get(s.id);
                   const migrationPending = !quizPersistenceActive || Boolean(submissionsRes.error) || Boolean(reminderRes.error);
