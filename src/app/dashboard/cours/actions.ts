@@ -37,6 +37,13 @@ export async function obtenirFicheSection(sectionId: string): Promise<{
   fiche?: FicheRevision;
   error?: string;
 }> {
+  if (!process.env.GROQ_API_KEY && !process.env.MISTRAL_API_KEY) {
+    return {
+      ok: false,
+      error: "Clé API IA non configurée (GROQ_API_KEY ou MISTRAL_API_KEY manquante dans les variables Vercel).",
+    };
+  }
+
   const owned = await getOwnedSection(sectionId);
   if (!owned.section) return { ok: false, error: owned.error };
 
@@ -48,7 +55,18 @@ export async function obtenirFicheSection(sectionId: string): Promise<{
     return { ok: true, fiche };
   } catch (err) {
     console.error("Erreur génération fiche:", err);
-    return { ok: false, error: "La fiche n'a pas pu être générée. Réessaie plus tard." };
+    const msg = err instanceof Error ? err.message : "";
+    let friendly = "La fiche n'a pas pu être générée. Réessaie dans quelques instants.";
+    if (msg.includes("courte") || msg.includes("court") || msg.includes("caractères")) {
+      friendly = msg;
+    } else if (msg.includes("Clé API IA non configurée")) {
+      friendly = msg;
+    } else if (msg.includes("API key") || msg.includes("API_KEY") || msg.includes("unauthorized") || msg.includes("401")) {
+      friendly = "Clé API IA invalide ou expirée dans Vercel (GROQ_API_KEY ou MISTRAL_API_KEY).";
+    } else if (msg.includes("rate limit") || msg.includes("429")) {
+      friendly = "Limite d'appels IA atteinte temporairement. Réessaie dans 1 minute.";
+    }
+    return { ok: false, error: friendly };
   }
 }
 
@@ -58,6 +76,13 @@ export async function obtenirQuizSection(sectionId: string): Promise<{
   sessionId?: string;
   error?: string;
 }> {
+  if (!process.env.GROQ_API_KEY && !process.env.MISTRAL_API_KEY) {
+    return {
+      ok: false,
+      error: "Clé API IA non configurée (GROQ_API_KEY ou MISTRAL_API_KEY manquante dans les variables Vercel).",
+    };
+  }
+
   const owned = await getOwnedSection(sectionId);
   if (!owned.section) return { ok: false, error: owned.error };
 
@@ -95,7 +120,18 @@ export async function obtenirQuizSection(sectionId: string): Promise<{
     return { ok: true, quiz: safeQuiz, sessionId };
   } catch (err) {
     console.error("Erreur génération quiz:", err);
-    return { ok: false, error: "Le quiz n'a pas pu être généré. Réessaie dans quelques instants." };
+    const msg = err instanceof Error ? err.message : "";
+    let friendly = "Le quiz n'a pas pu être généré. Réessaie dans quelques instants.";
+    if (msg.includes("courte") || msg.includes("court") || msg.includes("caractères")) {
+      friendly = msg;
+    } else if (msg.includes("Clé API IA non configurée")) {
+      friendly = msg;
+    } else if (msg.includes("API key") || msg.includes("API_KEY") || msg.includes("unauthorized") || msg.includes("401")) {
+      friendly = "Clé API IA invalide ou expirée dans Vercel (GROQ_API_KEY ou MISTRAL_API_KEY).";
+    } else if (msg.includes("rate limit") || msg.includes("429")) {
+      friendly = "Limite d'appels IA atteinte temporairement. Réessaie dans 1 minute.";
+    }
+    return { ok: false, error: friendly };
   }
 }
 

@@ -1,5 +1,4 @@
-import { generateText, Output } from "ai";
-import { groq } from "@ai-sdk/groq";
+import { executeAiStructured } from "./provider";
 import { FicheRevisionSchema, type FicheRevision } from "./types";
 
 const SYSTEM_PROMPT = `Tu es un compilateur académique strict pour étudiants universitaires.
@@ -9,7 +8,8 @@ RÈGLES IMPÉRATIVES :
 - 0 hallucination : n'invente AUCUNE information extérieure.
 - Si une notion n'a pas de définition explicite dans le texte, laisse la liste 'definitions' vide.
 - Utilise les termes exacts de l'auteur.
-- Ne formule aucune extrapolation ou interprétation personnelle.`;
+- Ne formule aucune extrapolation ou interprétation personnelle.
+- Tu dois impérativement générer un objet JSON valide conforme au schéma demandé.`;
 
 export async function genererFicheDeRevision(params: {
   sectionTitre: string;
@@ -17,26 +17,24 @@ export async function genererFicheDeRevision(params: {
 }): Promise<FicheRevision> {
   const { sectionTitre, sectionContenu } = params;
 
-  if (!sectionContenu || sectionContenu.trim().length < 50) {
-    throw new Error("Le contenu de la section est trop court pour générer une fiche.");
+  if (!sectionContenu || sectionContenu.trim().length < 15) {
+    throw new Error("Cette section ne contient pas assez de texte (au moins 15 caractères requis).");
   }
 
-  const { output } = await generateText({
-    model: groq("openai/gpt-oss-120b"), // Modèle gratuit actif sur Groq
-    output: Output.object({ schema: FicheRevisionSchema }),
-    temperature: 0,
-    system: SYSTEM_PROMPT,
-    prompt: `EXTRAIT DU COURS :
+  const prompt = `EXTRAIT DU COURS :
 Titre de la section : ${sectionTitre}
 
-Contenu :
+Contenu textuel :
 """
-${sectionContenu}
+${sectionContenu.slice(0, 12000)}
 """
 
-Extrais la fiche de révision stricte en respectant scrupuleusement les règles.`,
+Extrais la fiche de révision stricte en respectant scrupuleusement les règles et retourne les données au format JSON structuré.`;
+
+  return executeAiStructured<FicheRevision>({
+    systemPrompt: SYSTEM_PROMPT,
+    prompt,
+    schema: FicheRevisionSchema,
+    temperature: 0.1,
   });
-
-  if (!output) throw new Error("La génération structurée est vide.");
-  return output;
 }
