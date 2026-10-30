@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Sparkles, Loader2, X, HelpCircle, BookMarked, CheckCircle2, Check } from "lucide-react";
 import { obtenirFicheSection } from "@/app/dashboard/cours/actions";
 import { setTaskStatus } from "@/app/dashboard/actions";
 import type { FicheRevision } from "@/lib/ai/types";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 export function FicheModalButton({
   sectionId,
@@ -24,12 +25,9 @@ export function FicheModalButton({
   const [loading, setLoading] = useState(false);
   const [fiche, setFiche] = useState<FicheRevision | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(isDone);
+  const [completed, setCompleted] = useState(false);
+  const done = isDone || completed;
   const [validating, setValidating] = useState(false);
-
-  useEffect(() => {
-    setDone(isDone);
-  }, [isDone]);
 
   async function handleOpen() {
     setOpen(true);
@@ -42,6 +40,7 @@ export function FicheModalButton({
 
     if (res.ok && res.fiche) {
       setFiche(res.fiche);
+      trackEvent("generate_fiche", { section_id: sectionId, section_title: sectionTitle });
     } else {
       setError(res.error || "Impossible de générer la fiche.");
     }
@@ -56,7 +55,7 @@ export function FicheModalButton({
     const res = await setTaskStatus(taskId, true);
     setValidating(false);
     if (!res.error) {
-      setDone(true);
+      setCompleted(true);
       onDoneChange?.(true);
       setOpen(false);
     }

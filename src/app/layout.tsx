@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Plus_Jakarta_Sans } from "next/font/google";
+import { GoogleAnalytics } from "@/components/google-analytics";
+import { CookieConsentBanner } from "@/components/cookie-consent";
 import "./globals.css";
 import "katex/dist/katex.min.css";
 
@@ -31,7 +33,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" className={`${heading.variable} ${sans.variable}`}>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><GoogleAnalytics />{children}<CookieConsentBanner /></body>
     </html>
   );
 }

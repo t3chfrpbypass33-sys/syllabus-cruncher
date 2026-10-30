@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:quiz": "node --experimental-strip-types --test tests/quiz-integrity.test.mjs"
+    "test:quiz": "node --experimental-strip-types --test tests/quiz-integrity.test.mjs tests/quiz-lifecycle-regression.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.102",

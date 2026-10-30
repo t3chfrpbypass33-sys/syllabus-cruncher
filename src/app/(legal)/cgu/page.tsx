@@ -1,18 +1,15 @@
-export const metadata = { title: "Conditions d'utilisation — Syllabus Cruncher" };
-
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: "Conditions d’utilisation — Syllabus Cruncher", description: "Projet de conditions d’utilisation à compléter et valider." };
+const review = "[À RENSEIGNER ET À VALIDER PAR UN CONSEIL JURIDIQUE AVANT PUBLICATION]";
 export default function CguPage() {
-  return (
-    <article className="flex flex-col gap-3">
-      <h1 className="font-heading text-3xl font-bold tracking-tight">Conditions d&apos;utilisation</h1>
-      <p className="rounded-xl bg-secondary-fixed px-3 py-2 text-sm text-on-secondary-fixed-variant">
-        Version provisoire pendant la bêta. Le texte définitif sera publié avant le lancement public.
-      </p>
-      <p className="text-on-surface-variant">
-        {/* TODO : objet du service, comptes, abonnements prépayés (30 jours / 12 mois, sans renouvellement
-        automatique), paiements via Singpay, politique de remboursement, suppression du compte, contact. */}
-        Syllabus Cruncher t&apos;aide à transformer ton syllabus en plan de révision. Pour toute question,
-        écris-nous depuis la page Paramètres.
-      </p>
-    </article>
-  );
+  return <article className="flex flex-col gap-6 text-sm leading-relaxed text-on-surface-variant">
+    <header><span className="text-xs font-bold uppercase tracking-wider text-primary">Document de travail</span><h1 className="mt-1 font-heading text-3xl font-bold text-on-surface">Conditions d’utilisation</h1><p className="mt-2">Version préparatoire. Elle ne constitue pas un avis juridique et ne doit pas être considérée comme finalisée.</p></header>
+    <p className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs">{review} Les mentions entre crochets sont inconnues ou à confirmer; aucune loi, durée, promesse de service ou modalité commerciale n’est affirmée comme vérifiée.</p>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">1. Éditeur et contact</h2><p>{review} Dénomination, forme juridique, adresse, immatriculation, identifiants légaux et coordonnées de contact de l’éditeur.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">2. Service</h2><p>Syllabus Cruncher aide à organiser des révisions à partir de contenus fournis par l’utilisateur. Les fonctions effectivement disponibles, leurs limites, leurs prérequis et les niveaux de service doivent être documentés ici avant lancement.</p><p>{review} Confirmer le périmètre des imports, de l’OCR, de la génération assistée, des quiz, des exports et des fonctions payantes actuellement activés.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">3. Compte et responsabilités</h2><p>{review} Conditions d’âge, création et sécurité du compte, procédures de fermeture, règles d’usage acceptable et traitement des contenus illicites.</p><p>L’utilisateur doit vérifier les résultats produits et s’assurer qu’il est autorisé à déposer les documents utilisés.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">4. Prix, abonnements et paiements</h2><p>{review} Tarifs officiels, devise, taxes, périodes, renouvellement, moyens de paiement réellement disponibles, annulation, remboursements, rétractation, traitement des paiements échoués et procédure de réclamation.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">5. Contenus et intelligence artificielle</h2><p>L’utilisateur conserve les droits qu’il détient sur les documents importés. Les contenus générés peuvent être incomplets ou nécessiter une vérification; ils ne remplacent ni les supports pédagogiques officiels ni l’avis d’un enseignant.</p><p>{review} Confirmer les droits d’utilisation nécessaires au traitement, la durée de conservation, les fournisseurs IA réellement utilisés et leurs conditions contractuelles.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">6. Disponibilité, réclamations et droit applicable</h2><p>{review} Garanties, exclusions permises, procédure de support, médiation, juridiction et droit applicable au regard du lieu d’établissement de l’éditeur et des marchés visés.</p></section>
+  </article>;
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { diffDays, todayInLibreville } from "@/lib/dates";
-import { crunch, type CrunchWarning } from "@/lib/engine/crunch";
+import { crunch, type ClassifiedSectionInput, type CrunchWarning } from "@/lib/engine/crunch";
 import type { Block } from "@/lib/extract/types";
 import { getCurrentProfile } from "@/lib/supabase/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,8 @@ type Input = {
   sessionMinutes: number;
   examDate: string;
   sessionsPerWeek: number;
-  blocks?: Block[]; // <--- Accepté depuis le client
+  blocks?: Block[];
+  classifiedSections?: ClassifiedSectionInput[];
 };
 
 export type CreateSyllabusResult =
@@ -82,6 +83,7 @@ export async function createSyllabus(input: Input): Promise<CreateSyllabusResult
       sessionsPerWeek: input.sessionsPerWeek,
       today,
       blocks: input.blocks,
+      classifiedSections: input.classifiedSections,
     });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Découpage impossible." };

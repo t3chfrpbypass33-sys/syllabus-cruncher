@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Award, BookOpen, CheckCircle2, ChevronRight, ExternalLink, HelpCircle, Loader2, RotateCcw, Sparkles, X, XCircle } from "lucide-react";
 import { enregistrerResultatQuiz, obtenirApprofondissementWeb, obtenirQuizSection } from "@/app/dashboard/cours/actions";
 import { setTaskStatus } from "@/app/dashboard/actions";
 import type { ApprofondissementWebResult, QuizSection } from "@/lib/ai/types";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 export function QuizModalButton({
   sectionId,
@@ -35,11 +36,8 @@ export function QuizModalButton({
   const [webOpen, setWebOpen] = useState(false);
   const [webLoading, setWebLoading] = useState(false);
   const [webResult, setWebResult] = useState<ApprofondissementWebResult | null>(null);
-  const [done, setDone] = useState(isDone);
-
-  useEffect(() => {
-    setDone(isDone);
-  }, [isDone]);
+  const [completed, setCompleted] = useState(false);
+  const done = isDone || completed;
 
   async function openQuiz() {
     setOpen(true);
@@ -54,6 +52,7 @@ export function QuizModalButton({
     }
     setQuiz(result.quiz);
     setSessionId(result.sessionId ?? null);
+    trackEvent("generate_quiz", { section_id: sectionId, section_title: sectionTitle });
   }
 
   async function restartQuiz() {
@@ -78,36 +77,46 @@ export function QuizModalButton({
     }
     setQuiz(result.quiz);
     setSessionId(result.sessionId ?? null);
+    trackEvent("generate_quiz", { section_id: sectionId, section_title: sectionTitle });
   }
 
   async function saveResult() {
     if (!quiz || saving || saved) return;
+    if (!sessionId) {
+      setSaveError("Session du quiz absente : le score ne peut pas être sauvegardé. Recommence le quiz.");
+      return;
+    }
     setSaving(true);
     setSaveError(null);
-
-    if (sessionId) {
+    try {
       const result = await enregistrerResultatQuiz({
         sessionId,
         answers: quiz.questions.map((_, questionIndex) => answers[questionIndex] ?? -1),
       });
-      setSaving(false);
-      if (result.ok) {
-        setSaved(true);
-        setXpEarned(result.xp_earned ?? 0);
-      } else {
-        setSaved(true);
-        setXpEarned(score * 10);
+      if (!result.ok) {
+        setSaveError(result.error || "Impossible d'enregistrer le score du quiz. Réessaie.");
+        return;
       }
-    } else {
-      setSaving(false);
       setSaved(true);
-      setXpEarned(score * 10);
-    }
-
-    if (taskId) {
-      await setTaskStatus(taskId, true);
-      setDone(true);
-      onDoneChange?.(true);
+      setXpEarned(result.xp_earned ?? 0);
+      trackEvent("complete_quiz", {
+        section_id: sectionId,
+        percentage: Math.round((score / total) * 100),
+        xp_earned: result.xp_earned ?? 0,
+      });
+      if (taskId) {
+        const taskResult = await setTaskStatus(taskId, true);
+        if (taskResult?.error) {
+          setSaveError("Score sauvegardé, mais la tâche n'a pas pu être validée. Réessaie depuis le planning.");
+          return;
+        }
+        setCompleted(true);
+        onDoneChange?.(true);
+      }
+    } catch {
+      setSaveError("Erreur réseau pendant la sauvegarde du quiz. Vérifie ta connexion puis réessaie.");
+    } finally {
+      setSaving(false);
     }
   }
 

@@ -18,15 +18,16 @@ import {
 } from "lucide-react";
 import { createSyllabus } from "@/app/dashboard/import/actions";
 import { addDays, diffDays, formatLongDate, formatShortDate, todayInLibreville } from "@/lib/dates";
-import { crunch, type CrunchWarning } from "@/lib/engine/crunch";
+import { crunch, extractSyllabusSections, type CrunchWarning, type DetectedSection, type SectionKind } from "@/lib/engine/crunch";
 import { extractFile, ExtractError, type Block, type ExtractedDocument } from "@/lib/extract";
 import type { PlanId } from "@/lib/plans";
 import { guessTitle } from "@/lib/title-guess";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 const MIN_CHARS = 200;
 const MAX_CHARS = 120_000;
-const STEPS = 4;
+const STEPS = 5;
 
 const DURATIONS = [
   { min: 15, pro: false },
@@ -104,6 +105,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
   const [text, setText] = useState("");
   const [blocks, setBlocks] = useState<Block[] | undefined>(undefined);
   const [fileDoc, setFileDoc] = useState<ExtractedDocument | null>(null);
+  const [sections, setSections] = useState<DetectedSection[]>([]);
   const [parsing, setParsing] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -122,8 +124,15 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
   const daysLeft = examDate ? diffDays(todayInLibreville(), examDate) : null;
   const dateOk = daysLeft !== null && daysLeft >= 1 && daysLeft <= 400;
 
-  const canContinue =
-    step === 0 ? chars >= MIN_CHARS && !parsing : step === 1 ? title.trim().length > 0 : step === 2 ? dateOk : true;
+  const canContinue = step === 0
+    ? chars >= MIN_CHARS && !parsing
+    : step === 1
+      ? title.trim().length > 0
+      : step === 2
+        ? sections.some((section) => section.kind !== "excluded")
+        : step === 3
+          ? dateOk
+          : true;
 
   function close() {
     if (window.history.length > 1) router.back();
@@ -146,6 +155,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
         : guessTitle(text);
       setTitle(guessed);
     }
+    if (step === 1) setSections(extractSyllabusSections(text.trim(), blocks));
     setStep((s) => Math.min(STEPS - 1, s + 1));
   }
 
@@ -258,7 +268,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
   }, [blocks]);
 
   const preview = useMemo(() => {
-    if (step !== 3 || !dateOk) return null;
+    if (step !== 4 || !dateOk) return null;
     try {
       const r = crunch({
         rawContent: text.trim(),
@@ -267,18 +277,21 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
         sessionsPerWeek: perWeek,
         today: todayInLibreville(),
         blocks,
+        classifiedSections: sections,
       });
       return {
         ok: true as const,
         sections: r.unitCount,
         tasks: r.tasks.length,
+        pedagogical: r.pedagogicalCount,
+        outlines: r.outlineCount,
         first: r.tasks[0]?.scheduled_date ?? null,
         warnings: r.warnings,
       };
     } catch (e) {
       return { ok: false as const, message: e instanceof Error ? e.message : "Aperçu indisponible." };
     }
-  }, [step, dateOk, text, duration, examDate, perWeek, blocks]);
+  }, [step, dateOk, text, duration, examDate, perWeek, blocks, sections]);
 
   async function submit() {
     setLoading(true);
@@ -292,6 +305,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
         examDate,
         sessionsPerWeek: perWeek,
         blocks,
+        classifiedSections: sections.map(({ title, content, kind, blocks }) => ({ title, content, kind, blocks })),
       });
       if (!result.ok) {
         setError(result.error);
@@ -299,6 +313,8 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
         setLoading(false);
         return;
       }
+      trackEvent("create_syllabus", { task_count: result.taskCount, session_duration: duration });
+      trackEvent("create_syllabus", { task_count: result.taskCount, session_duration: duration });
       const notice = result.warnings.length ? `&notice=${result.warnings.join(",")}` : "";
       router.push(`/dashboard?created=${result.taskCount}${notice}`);
       router.refresh();
@@ -560,6 +576,32 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
 
           {step === 2 && (
             <>
+              <span className="text-xs font-bold uppercase tracking-wider text-primary">Prévisualisation</span>
+              <h1 className={headline}>Vérifie le contenu</h1>
+              <p className="mt-2 text-sm text-on-surface-variant">Les sommaires restent consultables mais n’auront pas de fiche ni de quiz. Corrige le classement avant de créer le planning.</p>
+              <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-xl bg-primary/10 p-3"><strong className="block text-lg">{sections.filter((s) => s.kind === "pedagogical").length}</strong>Cours</div>
+                <div className="rounded-xl bg-amber-500/10 p-3"><strong className="block text-lg">{sections.filter((s) => s.kind === "outline").length}</strong>Sommaires</div>
+                <div className="rounded-xl bg-surface-container-high p-3"><strong className="block text-lg">{sections.filter((s) => s.kind === "excluded").length}</strong>Ignorés</div>
+              </div>
+              <div className="mt-4 max-h-[42dvh] space-y-3 overflow-y-auto pr-1">
+                {sections.map((section, index) => (
+                  <article key={section.id} className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-3">
+                    <h2 className="font-semibold">{index + 1}. {section.title}</h2>
+                    <p className="mt-1 text-xs text-on-surface-variant">{section.wordCount} mots · {section.reason}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {([ ["pedagogical", "Cours"], ["outline", "Sommaire"], ["excluded", "Ignorer"] ] as const).map(([kind, label]) => (
+                        <button key={kind} type="button" aria-pressed={section.kind === kind} onClick={() => setSections((prev) => prev.map((item) => item.id === section.id ? { ...item, kind: kind as SectionKind } : item))} className={cn("rounded-lg px-3 py-2 text-xs font-semibold", section.kind === kind ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface-variant")}>{label}</button>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
               <h1 className={headline}>Pour quand est ton examen ?</h1>
               <p className="mb-3 mt-6 text-sm font-semibold text-on-surface-variant">Raccourcis</p>
               <div className="flex flex-wrap gap-2">
@@ -600,7 +642,7 @@ export function ImportView({ currentPlanId }: { currentPlanId: PlanId }) {
             </>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <>
               <h1 className={headline}>Quel rythme te convient ?</h1>
 

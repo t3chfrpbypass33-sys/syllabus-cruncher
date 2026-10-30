@@ -16,6 +16,7 @@ import {
 import { whatsappLink } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 const errorMessages: Record<string, string> = {
   invalid_credentials: "E-mail ou mot de passe incorrect.",
@@ -123,6 +124,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           setLoading(false);
           return;
         }
+        trackEvent("sign_up", { method: "email" });
         if (data.session) {
           router.push("/bienvenue");
           router.refresh();

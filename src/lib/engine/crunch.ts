@@ -1,6 +1,6 @@
-import { addDays, diffDays } from "@/lib/dates";
-import type { Block } from "@/lib/extract/types";
-import { blocksToText } from "@/lib/extract/serialize";
+import { addDays, diffDays } from "../dates.ts";
+import type { Block } from "../extract/types.ts";
+import { blocksToText } from "../extract/serialize.ts";
 
 export type TaskKind = "read" | "summary" | "review";
 export type PlannedSection = { position: number; title: string; content: string; blocks?: Block[] };
@@ -21,12 +21,18 @@ export type CrunchInput = {
   examDate: string; // YYYY-MM-DD
   sessionsPerWeek: number;
   today: string; // YYYY-MM-DD
-  blocks?: Block[]; // <--- Support des blocs extraits de PDF/DOCX
+  blocks?: Block[];
+  classifiedSections?: ClassifiedSectionInput[];
 };
+export type SectionKind = "pedagogical" | "outline" | "excluded";
+export type ClassifiedSectionInput = { title: string; content: string; kind: SectionKind; blocks?: Block[] };
+export type DetectedSection = ClassifiedSectionInput & { id: string; wordCount: number; reason: string };
 export type CrunchResult = {
   sections: PlannedSection[];
   tasks: PlannedTask[];
   unitCount: number;
+  pedagogicalCount: number;
+  outlineCount: number;
   warnings: CrunchWarning[];
 };
 
@@ -154,13 +160,44 @@ export function parseBlockUnits(
   return null;
 }
 
+const OUTLINE_TERMS = ["sommaire", "table des matières", "table des matieres", "plan du cours", "plan détaillé", "plan detaille"];
+
+export function classifySection(title: string, content: string): { kind: SectionKind; reason: string } {
+  const lower = title.toLocaleLowerCase("fr").trim();
+  const term = OUTLINE_TERMS.find((item) => lower === item || lower.startsWith(`${item} :`) || lower.startsWith(`${item} -`));
+  if (term) return { kind: "outline", reason: `Titre de repère détecté : ${term}` };
+  const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const words = content.trim().split(/\s+/).filter(Boolean).length;
+  if (lines.length >= 4 && lines.filter((line) => /(?:p\.?|page|\.{3,})\s*\d+$/i.test(line)).length / lines.length >= 0.4)
+    return { kind: "outline", reason: "Pagination de table des matières détectée" };
+  if (words < 12 && lines.length <= 2) return { kind: "outline", reason: "Peu de contenu pédagogique détecté" };
+  if (/^(bibliograph|références?|references?|index|annexes?|contact|horaires?)/i.test(lower))
+    return { kind: "excluded", reason: "Élément documentaire, non pédagogique" };
+  return { kind: "pedagogical", reason: "Contenu proposé comme pédagogique, à vérifier" };
+}
+
+export function extractSyllabusSections(rawContent: string, blocks?: Block[]): DetectedSection[] {
+  const parsed = blocks ? parseBlockUnits(blocks) : null;
+  const units = parsed?.units ?? parseUnits(rawContent).units;
+  return units.map((unit, index) => {
+    const detected = classifySection(unit.title, unit.content);
+    return { id: `section-${index}`, title: unit.title, content: unit.content, blocks: unit.blocks, ...detected, wordCount: unit.content.trim().split(/\s+/).filter(Boolean).length };
+  });
+}
+
 export function crunch(input: CrunchInput): CrunchResult {
   const { rawContent, sessionMinutes: m, examDate, sessionsPerWeek: s, today } = input;
   const daysLeft = diffDays(today, examDate);
   if (daysLeft < 1) throw new Error("La date d'examen doit être au moins demain.");
 
-  const { units, mode, truncated } = (input.blocks && parseBlockUnits(input.blocks)) || parseUnits(rawContent);
-  if (units.length === 0) throw new Error("Impossible de découper ce texte. Colle un extrait plus complet.");
+  const automatic = extractSyllabusSections(rawContent, input.blocks);
+  const classifications = input.classifiedSections?.length ? input.classifiedSections : automatic;
+  const accepted = classifications.filter((section) => section.kind !== "excluded");
+  const units = accepted.map(({ title, content, blocks }) => ({ title, content, blocks }));
+  const parsedBlocks = input.blocks ? parseBlockUnits(input.blocks) : null;
+  const mode = parsedBlocks?.mode ?? parseUnits(rawContent).mode;
+  const truncated = units.length > MAX_UNITS;
+  if (units.length === 0) throw new Error("Aucune section à planifier. Vérifie le classement de ton document.");
 
   const sections: PlannedSection[] = units.map((u, i) => ({
     position: i,
@@ -180,6 +217,11 @@ export function crunch(input: CrunchInput): CrunchResult {
   const list: Item[] = [];
 
   units.forEach((u, i) => {
+    const sectionKind = accepted[i]?.kind ?? "pedagogical";
+    if (sectionKind === "outline") {
+      list.push({ title: `Consulter : ${u.title}`, duration: Math.min(15, m), kind: "read", section: i, part: null, parts: null });
+      return;
+    }
     if (u.content.length > LONG_SECTION) {
       list.push(
         { title: `Lire (1/2) : ${u.title}`, duration: m, kind: "read", section: i, part: 1, parts: 2 },
@@ -191,9 +233,10 @@ export function crunch(input: CrunchInput): CrunchResult {
     list.push({ title: `Fiche : ${u.title}`, duration: m, kind: "summary", section: i, part: null, parts: null });
   });
 
-  const group = units.length <= 6 ? 1 : units.length <= 20 ? 2 : 3;
-  for (let i = 0; i < units.length; i += group) {
-    const names = units.slice(i, i + group).map((u) => shortTitle(u.title));
+  const studyUnits = units.filter((_, index) => accepted[index]?.kind === "pedagogical");
+  const group = studyUnits.length <= 6 ? 1 : studyUnits.length <= 20 ? 2 : 3;
+  for (let i = 0; i < studyUnits.length; i += group) {
+    const names = studyUnits.slice(i, i + group).map((u) => shortTitle(u.title));
     list.push({
       title: `Révision active : ${names.join(" · ")}`,
       duration: Math.min(15, m),
@@ -236,5 +279,12 @@ export function crunch(input: CrunchInput): CrunchResult {
     parts: t.parts,
   }));
 
-  return { sections, tasks, unitCount: units.length, warnings };
+  return {
+    sections,
+    tasks,
+    unitCount: sections.length,
+    pedagogicalCount: accepted.filter((section) => section.kind === "pedagogical").length,
+    outlineCount: accepted.filter((section) => section.kind === "outline").length,
+    warnings,
+  };
 }

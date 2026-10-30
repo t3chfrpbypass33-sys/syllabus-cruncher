@@ -1,18 +1,15 @@
-export const metadata = { title: "Confidentialité — Syllabus Cruncher" };
-
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: "Confidentialité — Syllabus Cruncher", description: "Projet de notice de confidentialité à compléter et valider." };
+const review = "[À CONFIRMER PAR LE RESPONSABLE DU SERVICE ET À VALIDER JURIDIQUEMENT]";
 export default function ConfidentialitePage() {
-  return (
-    <article className="flex flex-col gap-3">
-      <h1 className="font-heading text-3xl font-bold tracking-tight">Politique de confidentialité</h1>
-      <p className="rounded-xl bg-secondary-fixed px-3 py-2 text-sm text-on-secondary-fixed-variant">
-        Version provisoire pendant la bêta. Le texte définitif sera publié avant le lancement public.
-      </p>
-      <p className="text-on-surface-variant">
-        {/* TODO : données collectées (nom, e-mail, filière, établissement, texte des syllabus), hébergement
-        (Supabase), traitement par un fournisseur d'IA si utilisé, paiement (Singpay), durée de conservation,
-        droits d'accès / suppression, contact. Vérifier les obligations locales au Gabon. */}
-        Tu peux supprimer ton compte et toutes tes données à tout moment depuis la page Paramètres.
-      </p>
-    </article>
-  );
+  return <article className="flex flex-col gap-6 text-sm leading-relaxed text-on-surface-variant">
+    <header><span className="text-xs font-bold uppercase tracking-wider text-primary">Document de travail</span><h1 className="mt-1 font-heading text-3xl font-bold text-on-surface">Confidentialité</h1><p className="mt-2">Projet à compléter sur la base des traitements réellement mis en place et des territoires concernés.</p></header>
+    <p className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs">{review} Cette page ne présente pas comme certains des fournisseurs, durées, mesures de sécurité ou droits qui n’ont pas été vérifiés.</p>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">Responsable et contact</h2><p>{review} Identité et coordonnées de l’entité responsable, point de contact vie privée et éventuel représentant.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">Données traitées et finalités</h2><p>Les catégories possibles incluent les informations de compte, contenus et fichiers soumis, données de progression et informations nécessaires au traitement des paiements. Cette liste doit être confirmée avec le schéma et les flux de production.</p><p>{review} Identifier pour chaque donnée sa finalité, sa base légale, son caractère obligatoire ou facultatif et ses destinataires.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">Prestataires et transferts</h2><p>{review} Lister uniquement les prestataires réellement utilisés en production (hébergement, base de données, OCR/IA, paiement, analytics), les pays de traitement, les garanties contractuelles et les éventuels transferts internationaux.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">Conservation et sécurité</h2><p>{review} Définir les durées par catégorie, les mécanismes de suppression et les mesures techniques et organisationnelles réellement appliquées. Ne pas promettre un chiffrement ou une durée sans vérification.</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">Droits et réclamations</h2><p>{review} Confirmer les droits applicables selon les territoires, leurs modalités d’exercice, les délais de réponse et les autorités de contrôle compétentes. Contact : {review}</p></section>
+    <section className="space-y-2"><h2 className="font-heading text-lg font-semibold text-on-surface">Mises à jour</h2><p>La date, le processus de notification des changements et la version applicable restent {review.toLowerCase()}.</p></section>
+  </article>;
 }
