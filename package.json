@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "test:quiz": "node --experimental-strip-types --test tests/quiz-integrity.test.mjs tests/quiz-lifecycle-regression.test.mjs"
